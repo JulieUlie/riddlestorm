@@ -13,6 +13,12 @@ A storm of riddles and sayings from many cultures. Lightning lights up the words
 - **Five languages**: Swahili, Chinese, Russian, Arabic and Spanish riddles and sayings, in the original script, with their meanings. Each card shows four and folds out the rest.
 - Opens with a short (~1.3 s) intro: riddle words spiral in, lightning, title. Skip with the button, a click or Esc. Shorter and calmer with reduced motion.
 
+## Why it is built this way
+
+- **All data in one file:** riddles, sayings, meanings and symbols live in `site/data.js`, so content can grow without touching the code, and the data tests can check it as a whole.
+- **Canvas for the storm:** dozens of moving words, threads and glows are drawn on one canvas, with text and emoji cached as small images, so a frame stays under a few milliseconds.
+- **Static site:** there is no server logic to run, so it is free to host and has no build step.
+
 ## Tests
 
 Playwright tests in TypeScript: `npm install`, then `npm test` (serves `site/` with the tiny Node server in `scripts/serve.mjs`). Google Fonts are blocked in the tests, so they never depend on the network and prove the page works with fallback fonts.
