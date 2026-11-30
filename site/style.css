@@ -289,3 +289,14 @@ code { font-size: 15px; background: var(--bg-3); padding: 1px 6px; border-radius
 .atlas-count { color: var(--muted); font-size: 14px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .rank li[hidden] { display: none; }
+
+/* mobile refinements: 44px tap targets, 16px inputs (no iOS zoom), safe areas, no double-tap zoom on controls */
+button, .chip, .skip, .top nav a, summary { touch-action: manipulation; }
+@media (max-width: 720px) {
+  body { overflow-x: hidden; }
+  input, select, textarea { font-size: 16px; }
+  .top { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .top nav a, .skip, .chip, .lang-more { min-height: 44px; display: inline-flex; align-items: center; }
+  .drawer-close { width: 44px; height: 44px; }
+  .skip { bottom: max(20px, env(safe-area-inset-bottom)); }
+}

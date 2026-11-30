@@ -47,6 +47,7 @@ Riddle and saying texts are short retellings of traditional sources (named per i
 
 ## Versions
 
+- **v5** (30 Nov 2026): mobile polish. `viewport-fit=cover`, no double-tap zoom on buttons and chips, and at 720px and below 16px inputs, 44px nav links, skip button, chips and drawer close button, with safe-area padding on the header.
 - **v4** (23 Nov 2026): a polish release. The intro text sits on a soft shade so drifting riddles no longer run through it; the header gets a solid bar below the storm; the atlas puts each word's stats on one line of their own; language cards show four texts with a "Show more" button (the page on a phone is about 30% shorter); the word drawer is opaque; linked words in the mind map show keyboard focus; a pinned riddle closes when the window is resized instead of floating at a stale spot. 43 Playwright tests (was 35); the tests now wait for DOMContentLoaded and read the intro length from the page, so they hold up on a busy machine.
 - **v3** (17 Nov 2026): 35 Playwright tests; fixes for the intro animation, the mind map's accessibility and the strike timer.
 - **v2** (17 Nov 2026): 50 words (was 25), 79 sayings (was 15) and 53 riddles from 25 cultures; an emoji symbol for every word; searchable word atlas; a 1.5 s intro (was 4 s); faster drawing (text, emoji and glows are cached as small images, so a frame costs under 1 ms of script time).
