@@ -1,0 +1,34 @@
+# Riddlestorm
+
+Static site (no build step, no framework, no server logic): a canvas "storm" of riddles and sayings from many cultures; lightning highlights the heaviest words. Live at https://riddlestorm.julietous.workers.dev/, listed on the portal (`../portal/site/apps.json`). README.md is the public, user-facing doc (also pushed to GitHub) and holds the version history.
+
+## Commands (run from `apps/riddlestorm`)
+
+- `npm install` once (only Playwright + axe; the site itself has no dependencies)
+- `npm run serve` – local server on http://127.0.0.1:8132 (`scripts/serve.mjs`, optional port arg)
+- `npm test` – all Playwright projects; `npm run test:data` (dataset only, no browser), `npm run test:ui` (desktop Chrome + Pixel 7)
+- Single test: `npx playwright test tests/ui/storm.spec.ts -g "drawer"`
+- Banner: `node scripts/og.mjs site/og-YYYYMMDD.jpg` (needs the site running; renders 1200×630 from the live page)
+- Deploy: `npx wrangler deploy` from this folder (publishes only `./site`, see `wrangler.jsonc`)
+
+Test output (results, HTML report) goes to `%TEMP%/riddlestorm-playwright`, not the repo. Playwright starts its own server on 8132, so stop `npm run serve` first (`reuseExistingServer: false`).
+
+## Architecture
+
+- `site/data.js` – all content as `window.RS_DATA`: words/meanings (id, emoji symbol, optional traditional sign, associations, opportunities, links), riddles, sayings, language cards. Riddles/sayings are tagged with meaning ids. Add content here, not in code.
+- `site/app.js` – everything else: intro animation, storm canvas (text/emoji/glows cached as small offscreen images for speed), lightning strike timer, hover/pin riddle tooltip, mind-map drawer, word atlas with search, language cards with fold-out. Word weight = `uses + 2 × cultures + ½ × links`, scaled to 100; 32 heaviest words shown (20 on phones).
+- `site/index.html`, `style.css`, `favicon.svg`, `og-*.jpg` banner.
+- Scripts are loaded as `data.js?v=N` / `app.js?v=N` – bump the query version in `index.html` when changing them (cache busting).
+
+## Tests
+
+- `tests/data/data.spec.ts` – dataset invariants: minimum sizes (50+ words, 50+ riddles, 60+ sayings), every meaning id exists, no duplicates, each word has its own symbol, 4 associations, 3 opportunities and ≥2 uses, RTL originals (Arabic/Persian/Hebrew) marked `dir`. Keep these passing when editing data.
+- `tests/ui/storm.spec.ts` – intro, storm, drawer, atlas, language cards, layout, axe scans, frame cost < 4 ms. Tests tagged `@mobile` also run on Pixel 7. Google Fonts are blocked so tests never need the network. Tests read the intro length from the page and wait for DOMContentLoaded; workers capped at 3 because the animated canvas is CPU-heavy.
+
+## Conventions
+
+- Keep it a plain static site: vanilla JS, no bundler, no new runtime dependencies.
+- Accessibility matters (axe scans run): keyboard focus on drawer links, Escape closes, `lang`/`dir` on non-Latin text, honour `prefers-reduced-motion`.
+- Mobile: ≥44px touch targets and 16px inputs at ≤720px, safe-area padding, no horizontal scroll.
+- On a release: update README "Versions" and test count, re-render the banner if visuals changed (update `og:image`/`twitter:image` in `index.html`), update the portal entry.
+- Riddle/saying texts are short retellings with a source named per item; never paste copyrighted texts verbatim.

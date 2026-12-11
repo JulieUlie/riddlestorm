@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 // Riddlestorm is a static site (./site). The tests serve it with a tiny Node server.
-// Google Fonts are blocked in the UI tests (see tests/ui/helpers.ts) so they never depend on the network.
+// Google Fonts are blocked in the UI tests (see offlineFonts in tests/ui/storm.spec.ts) so they never depend on the network.
 const OUT = join(tmpdir(), 'riddlestorm-playwright');
 const PORT = 8132;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
