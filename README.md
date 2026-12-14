@@ -21,6 +21,8 @@ A storm of riddles and sayings from many cultures. Lightning lights up the words
 
 ## Tests
 
+GitHub Actions (`.github/workflows/tests.yml`) runs the whole suite on every push, against a local copy of the app.
+
 Playwright tests in TypeScript: `npm install`, then `npm test` (serves `site/` with the tiny Node server in `scripts/serve.mjs`). Google Fonts are blocked in the tests, so they never depend on the network and prove the page works with fallback fonts.
 
 - `tests/data/`: the dataset in `site/data.js`: size (50+ words, 50+ riddles, 60+ sayings), every meaning is a known word, no duplicates, every word has its own symbol, 4 associations and 3 opportunities and is used at least twice, and Arabic, Persian and Hebrew originals are right-to-left.
