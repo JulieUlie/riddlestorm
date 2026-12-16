@@ -136,7 +136,7 @@
       { t: 'Linked words', col: '#a9c4ee', leaves: linked.map(([b]) => ({ t: symOf(b) + ' ' + label(b), id: b })) },
       { t: 'Cultures', col: '#f0cd96', leaves: cultLeaves }
     ];
-    const W = 392, LH = 22, colX = [12, 206];
+    const W = 392, LH = 32, colX = [12, 206]; // 32: linked words stay 24px apart when the map shrinks to a phone (WCAG target size)
     const topN = Math.max(br[0].leaves.length, br[1].leaves.length);
     const botN = Math.max(br[2].leaves.length, br[3].leaves.length);
     const yC = topN * LH + 64;

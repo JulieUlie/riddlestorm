@@ -21,6 +21,8 @@ A storm of riddles and sayings from many cultures. Lightning lights up the words
 
 ## Tests
 
+**Screen formats (16 Dec 2026, 13 tests in `tests/formats/`):** The storm, the word atlas and a word's mind map opens on the most used phones (Galaxy S24, iPhone SE, iPhone 15, Pixel 7, iPhone 15 Pro Max), tablets (iPad Mini, iPad upright and sideways) and desktop screens (1366×768 laptop, Full HD at 125% scaling, MacBook Air, Full HD, QHD). Screen by screen from top to bottom, each test checks that nothing scrolls sideways, no heading, button, link or form field is cut off at the edge, and on touch screens every button and field meets the WCAG 2.2 target size (24 px, or far enough from its neighbours). They found one problem, fixed on 16 Dec: on phones and tablets the linked words in the mind map, which you tap to jump to that word, were 17 px tall and 19 px apart; the rows are now further apart, so each stays at least 24 px from the next.
+
 GitHub Actions (`.github/workflows/tests.yml`) runs the whole suite on every push, against a local copy of the app.
 
 Playwright tests in TypeScript: `npm install`, then `npm test` (serves `site/` with the tiny Node server in `scripts/serve.mjs`). Google Fonts are blocked in the tests, so they never depend on the network and prove the page works with fallback fonts.
@@ -28,7 +30,7 @@ Playwright tests in TypeScript: `npm install`, then `npm test` (serves `site/` w
 - `tests/data/`: the dataset in `site/data.js`: size (50+ words, 50+ riddles, 60+ sayings), every meaning is a known word, no duplicates, every word has its own symbol, 4 associations and 3 opportunities and is used at least twice, and Arabic, Persian and Hebrew originals are right-to-left.
 - `tests/ui/`: the intro (short, Skip, reduced motion, starts at the top), the storm (drawn, heaviest words shown, lightning caption, clicking a word on the canvas, hovering and pinning a riddle, a pinned riddle closing on resize, the shade behind the intro text, frame cost under 4 ms), the mind-map drawer (symbol, sign, branches, linked words by mouse and keyboard, opaque background, Escape and focus), the word atlas (ranking, search, one-line stats), the five language cards (script, `lang` and `dir`, fold-out), the header bar below the storm, no horizontal scrolling, and axe scans. Runs on desktop Chrome and a Pixel 7.
 
-43 tests. In v3 they found three issues, all fixed: the intro animation could stop on its first frame (the frame time could be slightly before the start time, which gave a negative radius), the mind map was marked as an image although its linked words are buttons (axe `nested-interactive`), and a manual strike did not restart the timer for the next automatic one.
+56 tests. In v3 they found three issues, all fixed: the intro animation could stop on its first frame (the frame time could be slightly before the start time, which gave a negative radius), the mind map was marked as an image although its linked words are buttons (axe `nested-interactive`), and a manual strike did not restart the timer for the next automatic one.
 
 ## Structure
 

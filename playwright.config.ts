@@ -25,6 +25,8 @@ export default defineConfig({
     { name: 'data', testDir: './tests/data' },
     { name: 'chromium', testDir: './tests/ui', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     { name: 'mobile', testDir: './tests/ui', grep: /@mobile/, use: { ...devices['Pixel 7'] } },
+    // Screen formats: the most used phones, tablets and desktop screens (tests/formats/formats.ts), in Chromium.
+    { name: 'formats', testDir: './tests/formats' },
   ],
   webServer: {
     command: `node scripts/serve.mjs ${PORT}`,
