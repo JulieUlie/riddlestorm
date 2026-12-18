@@ -234,9 +234,12 @@ code { font-size: 15px; background: var(--bg-3); padding: 1px 6px; border-radius
 .mindmap text { font-family: var(--sans); fill: var(--text); }
 .mindmap .mm-hub { font-weight: 600; font-size: 14px; }
 .mindmap .mm-leaf { font-size: 13px; fill: #c9d3e6; }
-.mindmap .mm-link { cursor: pointer; fill: var(--glow); }
-.mindmap .mm-link:hover, .mindmap .mm-link:focus-visible { text-decoration: underline; }
-.mindmap .mm-link:focus-visible { fill: #fff; }
+.mindmap .mm-link { cursor: pointer; }
+.mindmap .mm-link text { fill: var(--glow); }
+.mindmap .mm-link:hover, .mindmap .mm-link:focus-visible, .mindmap .mm-link:hover text, .mindmap .mm-link:focus-visible text { text-decoration: underline; }
+.mindmap .mm-link:focus { outline: none; }
+.mindmap .mm-link:focus-visible rect { stroke: var(--glow); stroke-width: 1; }
+.mindmap .mm-link:focus-visible text { fill: #fff; }
 .d-items { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
 .d-items li { border-left: 2px solid var(--riddle); padding: 2px 0 2px 12px; }
 .d-items li.saying { border-color: var(--saying); }
@@ -250,6 +253,8 @@ code { font-size: 15px; background: var(--bg-3); padding: 1px 6px; border-radius
   .top { padding: 10px 16px; }
   .top nav a { padding: 4px 6px; font-size: 14px; }
   .top nav a[href="#method"] { display: none; }
+  .top { gap: 8px; }
+  .top nav { gap: 0; }
   .storm-intro { left: 16px; right: 16px; top: 56px; }
   .storm-intro p { display: none; }
   .strike { left: 16px; bottom: 52px; }

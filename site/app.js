@@ -157,7 +157,8 @@
         const y = top ? hubY - (j + 1) * LH : hubY + (j + 1) * LH;
         out += `<line x1="${sx}" y1="${y - 4}" x2="${sx + 8}" y2="${y - 4}" stroke="${b.col}" stroke-opacity=".35"/>`;
         out += l.id
-          ? `<text class="mm-leaf mm-link" x="${x + 18}" y="${y}" data-word="${l.id}" tabindex="0" role="button">${esc(l.t)}</text>`
+          // a 26px-tall invisible pad makes the whole row the tap target, not just the glyphs (WCAG target size, any font)
+          ? `<g class="mm-link" data-word="${l.id}" tabindex="0" role="button" aria-label="${esc(l.t)}"><rect x="${x + 14}" y="${y - 18}" width="170" height="26" fill="transparent"/><text class="mm-leaf" x="${x + 18}" y="${y}">${esc(l.t)}</text></g>`
           : `<text class="mm-leaf" x="${x + 18}" y="${y}">${esc(l.t)}</text>`;
       });
     });
