@@ -32,3 +32,4 @@ Test output (results, HTML report) goes to `%TEMP%/riddlestorm-playwright`, not 
 - Mobile: ≥44px touch targets and 16px inputs at ≤720px, safe-area padding, no horizontal scroll.
 - On a release: update README "Versions" and test count, re-render the banner if visuals changed (update `og:image`/`twitter:image` in `index.html`), update the portal entry.
 - Riddle/saying texts are short retellings with a source named per item; never paste copyrighted texts verbatim.
+- The symbol fonts are loaded with only the signs used in data.js (`text=` in `index.html`, twice). A new `sign` must be added there too; `npm run test:data` checks it.

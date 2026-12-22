@@ -511,6 +511,7 @@
 
   function frame(now) {
     requestAnimationFrame(frame);
+    if (now - last < 13) return; // 60-75 drawings a second are enough on 120 Hz and faster screens
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (!visible || document.hidden || !W) return;
     const speed = reduce ? 0.15 : 1;

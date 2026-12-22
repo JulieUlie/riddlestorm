@@ -17,6 +17,13 @@ test.describe('Dataset', () => {
     expect(D.sayings.length).toBeGreaterThanOrEqual(60);
   });
 
+  test('every traditional sign is in the symbol font subset of index.html', () => {
+    const html = readFileSync(fileURLToPath(new URL('../../site/index.html', import.meta.url)), 'utf8');
+    const subsets = [...html.matchAll(/Noto\+Sans\+Symbols\+2[^"]*&text=([^"&]+)/g)].map(m => decodeURIComponent(m[1]));
+    expect(subsets).toHaveLength(2); // the stylesheet and its noscript twin
+    for (const id of ids) for (const ch of D.concepts[id].sign || '') for (const s of subsets) expect(s, 'sign of ' + id).toContain(ch);
+  });
+
   test('every riddle and saying only uses known words, with no duplicates', () => {
     for (const it of items) {
       expect(it.m.length, it.text).toBeGreaterThan(0);
