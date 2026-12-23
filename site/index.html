@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Riddlestorm</title>
-  <meta name="description" content="A storm of riddles and sayings from many cultures. Lightning shows which words people keep returning to, and what those words could mean for ideas and business.">
+  <meta name="description" content="A storm of riddles and sayings from many cultures. Follow threads between words, find the same thought in different cultures, solve your way to the eye of the storm and write the riddles nobody has written yet.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Riddlestorm">
-  <meta property="og:description" content="A storm of riddles and sayings from 25 cultures. Lightning shows which words matter most to people.">
+  <meta property="og:description" content="A storm of riddles and sayings from 63 cultures. Lightning shows which words matter most to people.">
   <meta property="og:url" content="https://riddlestorm.julietous.workers.dev/">
-  <meta property="og:image" content="https://riddlestorm.julietous.workers.dev/og-20261117c.jpg">
+  <meta property="og:image" content="https://riddlestorm.julietous.workers.dev/og-20261223.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://riddlestorm.julietous.workers.dev/og-20261117c.jpg">
+  <meta name="twitter:image" content="https://riddlestorm.julietous.workers.dev/og-20261223.jpg">
   <meta name="theme-color" content="#070a12">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,7 +23,7 @@
   <!-- only the traditional signs used in data.js (text=); a new sign there must be added here too, tests/data checks it -->
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Symbols&family=Noto+Sans+Symbols+2&display=swap&text=%E2%99%84%E2%98%A5%E2%98%A0%E2%98%BC%E2%97%90%F0%9F%9C%84%F0%9F%9C%82%F0%9F%9C%81%F0%9F%9C%83%E2%99%85%E2%98%BD%E2%98%89%E2%9A%98%E2%98%B8%E2%98%BF%E2%97%AF%E2%9A%BF%E2%98%AF%E2%9A%9A%E2%8C%82%E2%97%92%E2%99%80%E2%9A%93%E2%98%BE%E2%97%8E%E2%98%85%E2%99%A1" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Symbols&family=Noto+Sans+Symbols+2&display=swap&text=%E2%99%84%E2%98%A5%E2%98%A0%E2%98%BC%E2%97%90%F0%9F%9C%84%F0%9F%9C%82%F0%9F%9C%81%F0%9F%9C%83%E2%99%85%E2%98%BD%E2%98%89%E2%9A%98%E2%98%B8%E2%98%BF%E2%97%AF%E2%9A%BF%E2%98%AF%E2%9A%9A%E2%8C%82%E2%97%92%E2%99%80%E2%9A%93%E2%98%BE%E2%97%8E%E2%98%85%E2%99%A1"></noscript>
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <div id="loader" class="loader" aria-hidden="true">
@@ -40,6 +40,9 @@
     <nav aria-label="Sections">
       <a href="#storm">Storm</a>
       <a href="#ranking">Atlas</a>
+      <a href="#observatory">Observatory</a>
+      <a href="#trial">Trial</a>
+      <a href="#forge">Forge</a>
       <a href="#languages">Languages</a>
       <a href="#method">Method</a>
     </nav>
@@ -50,26 +53,91 @@
     <div class="storm-intro">
       <h1>Which words hold the most meaning?</h1>
       <p>Riddles and sayings from many cultures swirl past. Lightning picks out the words they keep returning to. Hover a riddle to read it, click a word to open its mind map.</p>
+      <div id="lenses" class="lenses" role="group" aria-label="Lens on the storm"></div>
+      <p id="lensHint" class="lens-hint" aria-live="polite"></p>
+      <p class="state-line" hidden></p>
     </div>
     <button id="strike" class="strike" type="button" hidden></button>
     <div id="tip" class="tip" hidden></div>
-    <div class="legend" aria-hidden="true">
-      <span><i class="dot riddle"></i>Riddle</span>
-      <span><i class="dot saying"></i>Saying</span>
-      <span><i class="emo">⏳</i>Word · bigger = heavier</span>
-    </div>
+    <div id="legend" class="legend" aria-hidden="true"></div>
   </section>
 
   <main>
     <section id="ranking" class="section">
       <h2>Word atlas</h2>
-      <p class="lede">Every word in the storm and beyond, ranked by symbolic weight: how many riddles and sayings use it, how many cultures share it, and how many other meanings it connects to. The words at the top are the ones people across the world keep coming back to, and the ones that carry the most weight when you say them to someone.</p>
+      <p class="lede">Every word in the storm and beyond, ranked by symbolic weight: how many riddles and sayings use it, how many cultures share it, and how many other meanings it connects to. The words at the top are the ones people across the world keep coming back to, and the ones that carry the most weight when you say them to someone. The “likely rank” shows how far a word would move if we had collected slightly different texts.</p>
+      <p class="state-line" hidden></p>
       <div class="atlas-bar">
         <label class="atlas-search"><span class="visually-hidden">Search words</span>
           <input id="atlasSearch" type="search" placeholder="Search a word, a feeling or a market…" autocomplete="off"></label>
+        <label class="pick">Sort by <select id="atlasSort">
+          <option value="weight">Weight</option><option value="sure">Most certain rank</option><option value="bridge">Best bridge</option><option value="shift">Biggest shift</option><option value="name">Name</option>
+        </select></label>
+        <button type="button" class="btn" data-tune>Change the formula</button>
         <span id="atlasCount" class="atlas-count"></span>
       </div>
       <ol id="rankList" class="rank"></ol>
+    </section>
+
+    <section id="observatory" class="section">
+      <h2>Observatory</h2>
+      <p class="lede">Behind the storm is a web of words that share riddles. Walk through it, see which words travel together, what pulls against what, and where the same thought was said twice.</p>
+      <p class="state-line" hidden></p>
+      <div id="obsTabs" class="tabs" role="tablist" aria-label="Observatory views">
+        <button type="button" role="tab" id="tab-threads" data-tab="threads" aria-controls="p-threads">Threads</button>
+        <button type="button" role="tab" id="tab-fronts" data-tab="fronts" aria-controls="p-fronts">Fronts</button>
+        <button type="button" role="tab" id="tab-tensions" data-tab="tensions" aria-controls="p-tensions">Tensions</button>
+        <button type="button" role="tab" id="tab-echoes" data-tab="echoes" aria-controls="p-echoes">Echoes</button>
+        <button type="button" role="tab" id="tab-origins" data-tab="origins" aria-controls="p-origins">Origins</button>
+      </div>
+      <div id="p-threads" role="tabpanel" aria-labelledby="tab-threads">
+        <p class="lede">Pick two words. Each step to the next word is backed by a riddle or saying that uses both.</p>
+        <div class="picks"><label class="pick">From <select id="threadA"></select></label><label class="pick">to <select id="threadB"></select></label>
+          <button type="button" class="btn" id="threadSwap">Swap</button><button type="button" class="btn" id="threadRandom">Surprise me</button></div>
+        <div id="threadOut"></div>
+      </div>
+      <div id="p-fronts" role="tabpanel" aria-labelledby="tab-fronts" hidden>
+        <p class="lede">Nobody sorted these. The groups come out of the texts: words in one front meet each other more often than they meet the rest.</p>
+        <div id="frontOut" class="cards"></div>
+      </div>
+      <div id="p-tensions" role="tabpanel" aria-labelledby="tab-tensions" hidden>
+        <p class="lede">Pairs of opposites, and which side people talk about more. Open one to read the texts that hold both.</p>
+        <div id="tensionOut"></div>
+      </div>
+      <div id="p-echoes" role="tabpanel" aria-labelledby="tab-echoes" hidden>
+        <p class="lede">The same thought in different cultures. Some were borrowed or translated, others may have been found twice; the texts alone cannot tell which.</p>
+        <div id="echoOut" class="cards"></div>
+      </div>
+      <div id="p-origins" role="tabpanel" aria-labelledby="tab-origins" hidden>
+        <p class="lede">Compare two regions or cultures: the words each uses more than the rest, and what they share.</p>
+        <div id="originPick" class="picks"><label class="pick">Compare <select id="originA"></select></label><label class="pick">with <select id="originB"></select></label></div>
+        <div id="originOut"></div>
+      </div>
+    </section>
+
+    <section id="trial" class="section">
+      <h2>The trial</h2>
+      <div id="trialBox" class="trial"></div>
+    </section>
+
+    <section id="forge" class="section">
+      <h2>The forge</h2>
+      <p class="lede">Some words share all their neighbours and still have never met in one riddle. These are the pairs that seem to be waiting for somebody.</p>
+      <div id="forgeGaps" class="chips gaps"></div>
+      <div class="picks"><label class="pick">Join <select id="forgeA"></select></label><label class="pick">and <select id="forgeB"></select></label><label class="pick">and <select id="forgeC"></select></label></div>
+      <div id="forgeOut"></div>
+      <form id="ownForm" class="own" novalidate>
+        <h3>Write it</h3>
+        <p class="s">Your text stays in this browser. It drifts in your storm and counts in your atlas.</p>
+        <div class="picks"><label class="pick">It is a <select id="ownKind"><option value="riddle">riddle</option><option value="saying">saying</option></select></label>
+          <label class="pick">that works by <select id="ownDevice"></select></label></div>
+        <label for="ownText">Text</label><textarea id="ownText" rows="2" maxlength="240"></textarea>
+        <label for="ownAnswer" id="ownAnswerLabel">Answer</label><input id="ownAnswer" type="text" maxlength="160" autocomplete="off">
+        <div class="own-tags"><span id="ownTags" class="chips"></span><label><span class="visually-hidden">Add a word to your text</span><select id="ownAdd"></select></label></div>
+        <button type="submit" class="btn main">Send it into the storm</button>
+        <p id="ownNote" class="own-note" role="status"></p>
+      </form>
+      <div id="ownList"></div>
     </section>
 
     <section id="languages" class="section">
@@ -83,11 +151,19 @@
       <div class="method-grid">
         <div>
           <h3>The score</h3>
-          <p><code>weight = uses + 2 × cultures + ½ × links</code>, scaled so the top word is 100. Spread across cultures counts double, because a word that matters in many places says more about people than a word one tradition repeats.</p>
+          <p><code>weight = uses + 2 × cultures + ½ × links</code>, scaled so the top word is 100. Spread across cultures counts double, because a word that matters in many places says more about people than a word one tradition repeats. You can <button type="button" class="link" data-tune>change the formula</button> and watch the ranking move.</p>
         </div>
         <div>
           <h3>The data</h3>
-          <p><span id="countLine"></span> Texts are short retellings, not translations. Each one is tagged by hand with the meanings it touches.</p>
+          <p><span id="countLine"></span> Texts are short retellings, not scholarly translations. Each one is tagged by hand with the meanings it touches, how it works and, when a source is known, its age. Europe has more texts than other regions, and that colours every ranking here.</p>
+        </div>
+        <div>
+          <h3>Ties, bridges and fronts</h3>
+          <p>Two words are tied when they share texts more often than chance would bring them together. A bridge is a word that many of the strongest routes between other words pass through (betweenness). Fronts are found by a grouping method (Louvain) that keeps strong ties inside a group.</p>
+        </div>
+        <div>
+          <h3>How sure is a rank?</h3>
+          <p>The page draws its texts at random 200 times, some twice and some not at all, and ranks the words again each time. The middle 80% of those ranks is the “likely rank”. A wide range means: do not read too much into this one.</p>
         </div>
         <div>
           <h3>Symbols</h3>
@@ -106,7 +182,29 @@
     <div id="drawerBody"></div>
   </aside>
 
-  <script src="data.js?v=6" defer></script>
-  <script src="app.js?v=9" defer></script>
+  <aside id="tune" class="tune" aria-label="Tune the storm" hidden>
+    <button id="tuneClose" class="drawer-close" type="button" aria-label="Close">×</button>
+    <h2>Tune the storm</h2>
+    <p id="tuneCount" class="s" role="status"></p>
+    <h3>Which texts</h3>
+    <label>Region <select id="fRegion"></select></label>
+    <label>Age <select id="fEra"></select></label>
+    <label>Kind <select id="fKind"><option value="">Riddles and sayings</option><option value="riddle">Only riddles</option><option value="saying">Only sayings</option></select></label>
+    <label>Form <select id="fDevice"></select></label>
+    <h3>What makes a word heavy</h3>
+    <label class="slide">Each text that uses it <input type="range" data-weight="uses" min="0" max="4" step="0.5"><output></output></label>
+    <label class="slide">Each culture that shares it <input type="range" data-weight="cultures" min="0" max="4" step="0.5"><output></output></label>
+    <label class="slide">Each word it is linked to <input type="range" data-weight="links" min="0" max="2" step="0.25"><output></output></label>
+    <label class="slide">Being a bridge <input type="range" data-weight="bridge" min="0" max="2" step="0.25"><output></output></label>
+    <p class="t-start"><button type="button" class="btn" id="tuneShare">Copy a link to this storm</button><button type="button" class="btn" data-reset>Reset</button></p>
+    <p id="tuneNote" class="s" role="status"></p>
+  </aside>
+
+  <script src="data.js?v=7" defer></script>
+  <script src="engine.js?v=1" defer></script>
+  <script src="app.js?v=10" defer></script>
+  <script src="observatory.js?v=1" defer></script>
+  <script src="trial.js?v=1" defer></script>
+  <script src="forge.js?v=1" defer></script>
 </body>
 </html>

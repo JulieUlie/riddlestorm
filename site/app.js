@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const D = window.RS_DATA;
+  const D = window.RS_DATA, E = window.RS_ENGINE;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const SYMF = '"Noto Sans Symbols 2", "Noto Sans Symbols", "Segoe UI Symbol", serif';
   const SANS = '"IBM Plex Sans", system-ui, sans-serif';
@@ -16,13 +16,57 @@
   let seed = 20261117;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-  /* ================= data + scoring ================= */
+  /* ================= state + model ================= */
+  // One state drives everything: the storm, the atlas, the drawer and the observatory are all redrawn from the same model.
+  const LENSES = {
+    weight: { label: 'Weight', hint: 'Bigger = heavier. Lightning favours heavy words.' },
+    fronts: { label: 'Fronts', hint: 'Words that keep each other’s company share a colour. Lightning lights a whole front.' },
+    bridges: { label: 'Bridges', hint: 'Bigger = more routes between other words run through it.' },
+    tensions: { label: 'Tensions', hint: 'Opposites are wired together. Lightning jumps from one to the other.' },
+    origins: { label: 'Origins', hint: 'Every riddle and saying takes the colour of its region.' }
+  };
+  const PALETTE = ['#8fb8ff', '#f0c96a', '#ff9e8a', '#8fd9b6', '#c9a6ff', '#f29fd0', '#7fd3e6', '#c8d67a', '#e0b08c', '#b9c4d9', '#ffffff'];
+  const regionIds = Object.keys(D.regions);
+  const regionColor = id => PALETTE[id === 'own' ? 10 : regionIds.indexOf(id)];
+  const regionName = id => (D.regions[id] ? D.regions[id].label : 'Your own');
+  const store = {
+    get(key, fallback) { try { return JSON.parse(localStorage.getItem('riddlestorm.' + key)) ?? fallback; } catch { return fallback; } },
+    set(key, value) { try { localStorage.setItem('riddlestorm.' + key, JSON.stringify(value)); return true; } catch { return false; } }
+  };
   const ids = Object.keys(D.concepts);
-  const items = [
-    ...D.riddles.map((r, i) => ({ id: 'r' + i, kind: 'riddle', text: r.q, orig: r.o, answer: r.a, culture: r.c, src: r.src, m: r.m })),
-    ...D.sayings.map((s, i) => ({ id: 's' + i, kind: 'saying', text: s.t, orig: s.o !== s.t ? s.o : '', answer: s.n, culture: s.c, src: s.src || 'Saying', m: s.m }))
-  ];
-  items.forEach(it => it.m.forEach(k => { if (!D.concepts[k]) console.warn('Unknown meaning', k, 'in', it.id); }));
+  // Texts written in the forge live in this browser only. Anything malformed is dropped.
+  const readOwn = () => {
+    const list = store.get('own', []);
+    return (Array.isArray(list) ? list : []).filter(o => o && o.id && typeof o.text === 'string' && typeof o.answer === 'string' && Array.isArray(o.m) && o.m.length && o.m.every(k => D.concepts[k]))
+      .map(o => ({ ...o, kind: o.kind === 'saying' ? 'saying' : 'riddle' }));
+  };
+  let own = readOwn();
+  let items = E.buildItems(D, own);
+
+  const WEIGHT_MAX = { uses: 4, cultures: 4, links: 2, bridge: 2 };
+  const allowed = { region: D.regions, era: D.eras, kind: { riddle: 1, saying: 1 }, device: D.devices };
+  const freshState = () => ({ lens: 'weight', region: '', era: '', kind: '', device: '', weights: { ...E.DEFAULT_WEIGHTS } });
+  /** The state can come from a shared link, so every value is checked. */
+  function stateFromUrl() {
+    const q = new URLSearchParams(location.search), st = freshState();
+    if (Object.hasOwn(LENSES, q.get('lens') || '')) st.lens = q.get('lens');
+    E.FILTERS.forEach(k => { const v = q.get(k); if (v && Object.hasOwn(allowed[k], v)) st[k] = v; });
+    Object.keys(WEIGHT_MAX).forEach(k => { const v = parseFloat(q.get('w.' + k)); if (v >= 0) st.weights[k] = Math.min(WEIGHT_MAX[k], v); });
+    if (Object.values(st.weights).every(v => v === 0)) st.weights = { ...E.DEFAULT_WEIGHTS };
+    return st;
+  }
+  let state = stateFromUrl();
+  function urlOf(st) {
+    const q = new URLSearchParams();
+    if (st.lens !== 'weight') q.set('lens', st.lens);
+    E.FILTERS.forEach(k => { if (st[k]) q.set(k, st[k]); });
+    Object.keys(WEIGHT_MAX).forEach(k => { if (st.weights[k] !== E.DEFAULT_WEIGHTS[k]) q.set('w.' + k, st.weights[k]); });
+    const s = q.toString();
+    return location.pathname + (s ? '?' + s : '');
+  }
+  const isFiltered = () => E.FILTERS.some(k => state[k]);
+  const isTuned = () => Object.keys(WEIGHT_MAX).some(k => state.weights[k] !== E.DEFAULT_WEIGHTS[k]);
+  const filterNames = () => [state.region && regionName(state.region), state.era && D.eras[state.era].label, state.kind && (state.kind === 'riddle' ? 'Riddles' : 'Sayings'), state.device && D.devices[state.device].label].filter(Boolean);
 
   const langOf = {};
   D.languages.forEach(L => L.cultures.forEach(c => { langOf[c] = L; }));
@@ -31,53 +75,79 @@
     return `${code ? ` lang="${code}"` : ''}${D.rtl.includes(c) ? ' dir="rtl"' : ''}`;
   };
 
-  const stats = {};
-  ids.forEach(id => { stats[id] = { id, items: [], cultures: new Map(), links: new Map() }; });
-  items.forEach(it => it.m.forEach(a => {
-    const s = stats[a];
-    s.items.push(it);
-    s.cultures.set(it.culture, (s.cultures.get(it.culture) || 0) + 1);
-    it.m.forEach(b => { if (b !== a) s.links.set(b, (s.links.get(b) || 0) + 1); });
-  }));
-  ids.forEach(id => {
-    const s = stats[id];
-    s.R = s.items.length; s.C = s.cultures.size; s.B = s.links.size;
-    s.raw = s.R + 2 * s.C + 0.5 * s.B;
-  });
-  const maxRaw = Math.max(...ids.map(id => stats[id].raw));
-  ids.forEach(id => { stats[id].score = Math.round(100 * stats[id].raw / maxRaw); });
-  const ranked = ids.slice().sort((a, b) => stats[b].raw - stats[a].raw || a.localeCompare(b));
-  ranked.forEach((id, i) => { stats[id].rank = i + 1; });
+  let model, stats, ranked, base, spread = null;
+  function rebuild() {
+    model = E.analyse(D, items.filter(it => E.passes(it, state)), state.weights);
+    stats = model.stats; ranked = model.ranked;
+    // the plain storm (all texts, standard formula) is what every shift in rank is measured against
+    base = isFiltered() || isTuned() ? E.analyse(D, items) : model;
+    spread = null;
+  }
+  rebuild();
+  /** Where a word's rank would land if we had collected a slightly different set of texts. Computed when first needed. */
+  const spreadOf = id => (spread || (spread = E.rankSpread(model)))[id];
+
   const HIGH = 12; // the most symbolic words (gold score, extra glow)
-  const isHigh = id => stats[id].rank <= HIGH;
+  const isHigh = id => stats[id].rank && stats[id].rank <= HIGH;
   const symOf = id => D.concepts[id].e;
   const label = id => D.concepts[id].label;
-  const cultureCount = new Set(items.map(i => i.culture)).size;
+  const cultureCount = new Set(items.filter(i => !i.own).map(i => i.culture)).size;
+  const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+  const listeners = [];
+  const onChange = fn => listeners.push(fn);
+  /** Change the state, recompute, and let every part of the page redraw itself. */
+  function setState(patch) {
+    const lensOnly = Object.keys(patch).every(k => k === 'lens');
+    state = { ...state, ...patch, weights: { ...state.weights, ...(patch.weights || {}) } };
+    if (Object.values(state.weights).every(v => v === 0)) state.weights.uses = 1; // a formula of nothing ranks nothing
+    history.replaceState(null, '', urlOf(state) + location.hash);
+    if (!lensOnly) rebuild();
+    listeners.forEach(fn => fn({ lensOnly }));
+  }
+  function setOwn(list) {
+    const ok = store.set('own', list);
+    own = list; items = E.buildItems(D, own);
+    rebuild();
+    listeners.forEach(fn => fn({ lensOnly: false }));
+    return ok;
+  }
 
   /* ================= static sections ================= */
   const LANG_SHOW = 4; // texts per language card before "Show more"
   const chip = id =>`<button type="button" class="chip" data-word="${id}"><span class="emo">${symOf(id)}</span>${esc(label(id))}</button>`;
 
-  $('#rankList').innerHTML = ranked.map(id => {
-    const s = stats[id];
-    const c = D.concepts[id];
-    const hay = [c.label, ...c.evokes, ...c.angles, c.note].join(' ').toLowerCase();
-    return `<li class="${isHigh(id) ? 'hi' : ''}" data-hay="${esc(hay)}"><button type="button" data-word="${id}">
-      <span class="r-n">${s.rank}</span>
+  const SORTS = {
+    weight: (a, b) => stats[a].rank - stats[b].rank,
+    bridge: (a, b) => stats[b].bridge - stats[a].bridge || stats[a].rank - stats[b].rank,
+    sure: (a, b) => (spreadOf(a)[1] - spreadOf(a)[0]) - (spreadOf(b)[1] - spreadOf(b)[0]) || stats[a].rank - stats[b].rank,
+    shift: (a, b) => Math.abs(shiftOf(b)) - Math.abs(shiftOf(a)) || stats[a].rank - stats[b].rank,
+    name: (a, b) => label(a).localeCompare(label(b))
+  };
+  const shiftOf = id => (base.stats[id].rank || 0) - stats[id].rank;
+  function renderAtlas() {
+    const list = ranked.slice().sort(SORTS[$('#atlasSort').value] || SORTS.weight);
+    $('#rankList').innerHTML = list.map(id => {
+      const s = stats[id], c = D.concepts[id], up = shiftOf(id), [lo, hi] = spreadOf(id);
+      const hay = [c.label, ...c.evokes, ...c.angles, c.note].join(' ').toLowerCase();
+      return `<li class="${isHigh(id) ? 'hi' : ''}" data-hay="${esc(hay)}"><button type="button" data-word="${id}">
+      <span class="r-n">${s.rank}${up ? `<small class="${up > 0 ? 'up' : 'down'}"><span class="visually-hidden">${up > 0 ? 'up' : 'down'} </span>${up > 0 ? '↑' : '↓'}${Math.abs(up)}</small>` : ''}</span>
       <span class="r-sym emo" aria-hidden="true">${symOf(id)}</span>
       <span class="r-main"><span class="r-word">${esc(label(id))}</span>
         <span class="r-meta">${s.R} uses · ${s.C} cultures · ${s.B} links</span>
-        <span class="r-evokes">${c.evokes.map(esc).join(' · ')}</span>
+        <span class="r-evokes">${s.role.name} · ${lo === hi ? 'rank ' + lo + ' for certain' : `likely rank ${lo}–${hi}`}</span>
         <span class="r-bar"><i style="width:${s.score}%"></i></span></span>
       <span class="r-score">${s.score}</span></button></li>`;
-  }).join('');
+    }).join('');
+    filterAtlas();
+  }
 
+  // The language cards always show the whole collection, whatever the storm is tuned to.
   $('#langGrid').innerHTML = D.languages.map(L => {
     const its = items.filter(i => L.cultures.includes(i.culture))
       .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'saying' ? -1 : 1));
     const counts = {};
     its.forEach(i => i.m.forEach(k => { counts[k] = (counts[k] || 0) + 1; }));
-    const leans = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || stats[b].raw - stats[a].raw).slice(0, 3);
+    const leans = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || base.stats[b].raw - base.stats[a].raw).slice(0, 3);
     const dir = L.dir ? ` dir="${L.dir}"` : '';
     const more = its.length - LANG_SHOW;
     return `<article class="lang">
@@ -106,17 +176,18 @@
 
   // Atlas search: word, what it evokes, opportunities, symbol note.
   const search = $('#atlasSearch'), atlasCount = $('#atlasCount');
-  const filterAtlas = () => {
+  function filterAtlas() {
     const q = search.value.trim().toLowerCase();
     let n = 0;
     document.querySelectorAll('#rankList li').forEach(li => {
       const hit = !q || li.dataset.hay.includes(q);
       li.hidden = !hit; if (hit) n++;
     });
-    atlasCount.textContent = q ? `${n} of ${ids.length} words` : `${ids.length} words`;
-  };
+    atlasCount.textContent = q ? `${n} of ${ranked.length} words` : `${ranked.length} words`;
+  }
   search.addEventListener('input', filterAtlas);
-  filterAtlas();
+  $('#atlasSort').addEventListener('change', renderAtlas);
+  renderAtlas();
 
   $('#countLine').textContent = `${D.riddles.length} riddles and ${D.sayings.length} sayings from ${cultureCount} cultures, tagged with ${ids.length} meanings.`;
 
@@ -126,14 +197,14 @@
 
   function mindmap(id) {
     const s = stats[id], c = D.concepts[id];
-    const linked = [...s.links.entries()].sort((a, b) => b[1] - a[1] || stats[b[0]].raw - stats[a[0]].raw).slice(0, 5);
+    const linked = E.closest(model, id, 5);
     const cults = [...s.cultures.entries()].sort((a, b) => b[1] - a[1]);
     const cultLeaves = cults.slice(0, 5).map(([k, v]) => ({ t: v > 1 ? `${k} ×${v}` : k }));
     if (cults.length > 5) cultLeaves.push({ t: `+${cults.length - 5} more` });
     const br = [
       { t: 'Evokes', col: '#8fb8ff', leaves: c.evokes.map(t => ({ t })) },
       { t: 'Opportunities', col: '#f0c96a', leaves: c.angles.map(t => ({ t })) },
-      { t: 'Linked words', col: '#a9c4ee', leaves: linked.map(([b]) => ({ t: symOf(b) + ' ' + label(b), id: b })) },
+      { t: 'Linked words', col: '#a9c4ee', leaves: linked.map(({ id: b }) => ({ t: symOf(b) + ' ' + label(b), id: b })) },
       { t: 'Cultures', col: '#f0cd96', leaves: cultLeaves }
     ];
     const W = 392, LH = 32, colX = [12, 206]; // 32: linked words stay 24px apart when the map shrinks to a phone (WCAG target size)
@@ -168,6 +239,37 @@
     return out + '</svg>';
   }
 
+  const bars = (rows, total) => `<ul class="bars">${rows.map(([t, n, col]) => `<li><span class="b-t">${esc(t)}</span><span class="b-track"><i style="width:${Math.round(100 * n / total)}%${col ? ';background:' + col : ''}"></i></span><span class="b-n">${n}</span></li>`).join('')}</ul>`;
+  const byCount = m => [...m.entries()].sort((a, b) => b[1] - a[1]);
+  /** What the engine makes of a word: its role, how sure its rank is, its ties, where it comes from, its opposites and its gaps. */
+  function reading(id) {
+    const s = stats[id];
+    if (!s.R) return '<p class="d-symnote">No text in the part of the storm you are looking at uses this word.</p>';
+    const [lo, hi] = spreadOf(id), front = model.fronts[s.front];
+    const opp = D.tensions.filter(t => t.a === id || t.b === id).map(t => (t.a === id ? t.b : t.a));
+    const gaps = E.unwritten(model, 3, id);
+    return `<div class="d-read">
+      <p><b>${s.role.name}.</b> ${esc(s.role.why[0].toUpperCase() + s.role.why.slice(1))}${s.role.region ? ' (' + esc(regionName(s.role.region)) + ')' : ''}.
+        ${lo === hi ? `Its rank holds at ${lo} however the texts are reshuffled.` : `With a slightly different collection it would land between rank ${lo} and ${hi}.`}</p>
+      <h3>Strongest ties</h3>
+      <ul class="d-ties">${E.closest(model, id, 6).map(t => `<li><button type="button" class="chip" data-word="${t.id}"><span class="emo">${symOf(t.id)}</span>${esc(label(t.id))}</button> <span>${plural(t.n, 'shared text')}, ${t.lift.toFixed(1)}× as often as chance</span></li>`).join('')}</ul>
+      <h3>Its front</h3>
+      <div class="chips">${front.members.filter(x => x !== id).slice(0, 10).map(chip).join('')}</div>
+      ${opp.length ? `<h3>Pulls against</h3><div class="chips">${opp.map(chip).join('')}</div>` : ''}
+      <h3>Where it is said</h3>${bars(byCount(s.regions).map(([r, n]) => [regionName(r), n, regionColor(r)]), s.R)}
+      <h3>When</h3>${bars(Object.keys(D.eras).filter(e => s.eras.get(e)).map(e => [D.eras[e].label, s.eras.get(e)]), s.R)}
+      <h3>How</h3>${bars(byCount(s.devices).slice(0, 5).map(([d, n]) => [D.devices[d].label, n]), s.R)}
+      ${gaps.length ? `<h3>Not written yet</h3><p class="d-gap">No text here joins these pairs, though their neighbours meet all the time.</p>
+      <div class="chips">${gaps.map(g => `<button type="button" class="chip" data-forge="${g.a},${g.b}">${symOf(g.a)} ${esc(label(g.a))} + ${symOf(g.b)} ${esc(label(g.b))}</button>`).join('')}</div>` : ''}
+      <p class="d-go"><button type="button" class="btn" data-thread="${id}">Find a thread from here</button></p>
+    </div>`;
+  }
+  /** The nearest texts from other cultures, for under an answer. */
+  function kin(it) {
+    const near = E.similar(model, it, 2);
+    return near.length ? `<div class="kin"><span>Close to it elsewhere</span>${near.map(n => `<p>${esc(n.item.text)} <i>${esc(n.item.culture)}, shares ${n.shared.map(label).map(esc).join(', ').toLowerCase()}</i></p>`).join('')}</div>` : '';
+  }
+
   function openWord(id) {
     if (!D.concepts[id]) return;
     if (drawer.hidden) lastFocus = document.activeElement;
@@ -176,7 +278,7 @@
     const list = s.items.slice().sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'riddle' ? -1 : 1));
     drawerBody.innerHTML = `
       <div class="d-head"><span class="d-sym emo lit" aria-hidden="true">${symOf(id)}</span>
-        <div><h2>${esc(label(id))}</h2><span class="d-rank">#${s.rank} of ${ids.length}${isHigh(id) ? ' · high symbolism' : ''}</span></div></div>
+        <div><h2>${esc(label(id))}</h2><span class="d-rank">${s.rank ? `#${s.rank} of ${ranked.length}` : 'Not in this selection'}${isHigh(id) ? ' · high symbolism' : ''}${isFiltered() ? ' · ' + esc(filterNames().join(', ')) : ''}</span></div></div>
       <p class="d-symnote">${D.concepts[id].sign ? `<span class="d-sign">${D.concepts[id].sign}</span>` : ''}${esc(D.concepts[id].note)}</p>
       <div class="d-stats">
         <div><b>${s.score}</b><span>weight</span></div>
@@ -186,13 +288,14 @@
       </div>
       <h3>Mind map</h3>
       ${mindmap(id)}
+      ${reading(id)}
       <h3>Riddles &amp; sayings</h3>
       <ul class="d-items">${list.map(i => {
         return `<li class="${i.kind}">
           <p class="q">${esc(i.text)}</p>
           ${i.orig ? `<p class="src"${langAttr(i.culture)}>${esc(i.orig)}</p>` : ''}
           <span class="src">${i.kind === 'riddle' ? 'Riddle' : 'Saying'} · ${esc(i.culture)}${i.src && i.src !== 'Saying' ? ' · ' + esc(i.src) : ''}</span>
-          <details><summary>${i.kind === 'riddle' ? 'Answer' : 'Meaning'}</summary>${esc(i.answer)}</details>
+          <details><summary>${i.kind === 'riddle' ? 'Answer' : 'Meaning'}</summary>${esc(i.answer)}${kin(i)}</details>
         </li>`;
       }).join('')}</ul>`;
     drawer.hidden = false;
@@ -205,6 +308,7 @@
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
   }
   $('#drawerClose').addEventListener('click', closeWord);
+  onChange(({ lensOnly }) => { if (!lensOnly) renderAtlas(); if (sel) { const top = drawer.scrollTop; openWord(sel); drawer.scrollTop = top; } });
 
   // Any element with data-word opens that word.
   document.addEventListener('click', e => {
@@ -212,7 +316,7 @@
     if (t) { e.preventDefault(); openWord(t.dataset.word); }
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { if (pinned) unpin(); else closeWord(); }
+    if (e.key === 'Escape') { if (pinned) unpin(); else if (!drawer.hidden) closeWord(); else closeTune(); }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('svg [data-word]')) {
       e.preventDefault(); openWord(e.target.dataset.word);
     }
@@ -226,38 +330,44 @@
 
   // The storm shows the heaviest words; the rest live in the atlas below.
   const STORM_N = 32, STORM_N_SMALL = 20;
-  const sids = ranked.slice(0, STORM_N);
-  // Force layout in a unit square: linked words pull together, all words push apart.
-  const idx = Object.fromEntries(sids.map((id, i) => [id, i]));
-  const P = sids.map(() => ({ x: rnd() * 2 - 1, y: rnd() * 2 - 1 }));
-  for (let it = 0; it < 500; it++) {
-    const F = P.map(() => ({ x: 0, y: 0 }));
-    for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
-      const dx = P[i].x - P[j].x, dy = P[i].y - P[j].y;
-      const d2 = dx * dx + dy * dy + 1e-4, d = Math.sqrt(d2), f = 0.012 / d2;
-      F[i].x += dx / d * f; F[i].y += dy / d * f; F[j].x -= dx / d * f; F[j].y -= dy / d * f;
-    }
-    sids.forEach((a, i) => stats[a].links.forEach((w, b) => {
-      const j = idx[b]; if (j === undefined || j <= i) return;
-      const dx = P[j].x - P[i].x, dy = P[j].y - P[i].y, d = Math.hypot(dx, dy) || 1e-3;
-      const f = (d - 0.4) * 0.006 * w;
-      F[i].x += dx / d * f; F[i].y += dy / d * f; F[j].x -= dx / d * f; F[j].y -= dy / d * f;
+  let idx = {}, nodes = [];
+  /** Force layout in a unit square: linked words pull together, all words push apart. In the fronts lens a front pulls harder. */
+  function buildNodes() {
+    seed = 20261117;
+    const order = state.lens === 'bridges' ? ranked.slice().sort(SORTS.bridge) : ranked;
+    const sids = order.slice(0, STORM_N);
+    idx = Object.fromEntries(sids.map((id, i) => [id, i]));
+    const P = sids.map(() => ({ x: rnd() * 2 - 1, y: rnd() * 2 - 1 }));
+    const pull = sids.map(a => sids.map(b => {
+      const w = stats[a].links.get(b) || 0;
+      if (state.lens !== 'fronts') return Math.min(w, 6);
+      return stats[a].front === stats[b].front ? 5 : Math.min(w, 6) * 0.12;
     }));
-    const step = 0.6 * (1 - it / 500) + 0.05;
-    P.forEach((p, i) => {
-      p.x += clamp(F[i].x - p.x * 0.01, -0.05, 0.05) * step;
-      p.y += clamp(F[i].y - p.y * 0.01, -0.05, 0.05) * step;
-    });
+    for (let it = 0; it < 500; it++) {
+      const F = P.map(() => ({ x: 0, y: 0 }));
+      for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
+        const dx = P[i].x - P[j].x, dy = P[i].y - P[j].y;
+        const d2 = dx * dx + dy * dy + 1e-4, d = Math.sqrt(d2);
+        const f = 0.012 / d2 - (pull[i][j] ? (d - 0.4) * 0.006 * pull[i][j] : 0);
+        F[i].x += dx / d * f; F[i].y += dy / d * f; F[j].x -= dx / d * f; F[j].y -= dy / d * f;
+      }
+      const step = 0.6 * (1 - it / 500) + 0.05;
+      P.forEach((p, i) => {
+        p.x += clamp(F[i].x - p.x * 0.01, -0.05, 0.05) * step;
+        p.y += clamp(F[i].y - p.y * 0.01, -0.05, 0.05) * step;
+      });
+    }
+    const ext = a => [Math.min(...a), Math.max(...a)];
+    const [x0, x1] = ext(P.map(p => p.x)), [y0, y1] = ext(P.map(p => p.y));
+    nodes = sids.map((id, i) => ({
+      id, s: stats[id], pos: i,
+      nx: ((P[i].x - x0) / (x1 - x0 || 1)) * 2 - 1,
+      ny: ((P[i].y - y0) / (y1 - y0 || 1)) * 2 - 1,
+      x: 0, y: 0, fs: 14, w: 0, top: 0, bot: 0, ph: rnd() * 6.28, glow: 0, show: true
+    }));
   }
-  const ext = a => [Math.min(...a), Math.max(...a)];
-  const [x0, x1] = ext(P.map(p => p.x)), [y0, y1] = ext(P.map(p => p.y));
-
-  const nodes = sids.map((id, i) => ({
-    id, s: stats[id],
-    nx: ((P[i].x - x0) / (x1 - x0 || 1)) * 2 - 1,
-    ny: ((P[i].y - y0) / (y1 - y0 || 1)) * 2 - 1,
-    x: 0, y: 0, fs: 14, w: 0, top: 0, bot: 0, ph: rnd() * 6.28, glow: 0, show: true
-  }));
+  const nodeSize = n => (state.lens === 'bridges' ? n.s.bridge * 100 : n.s.score);
+  const nodeColor = n => (state.lens === 'fronts' ? PALETTE[n.s.front % PALETTE.length] : 'rgb(230,235,245)');
 
   function shortText(t) {
     let s = '';
@@ -267,11 +377,20 @@
     }
     return s.trim();
   }
-  const frags = items.map(it => ({
-    it, label: shortText(it.text),
-    r0: 0.16 + Math.pow(rnd(), 0.75) * 0.86, a: rnd() * Math.PI * 2,
-    sp: 0.6 + rnd() * 0.8, ph: rnd() * 6.28, x: 0, y: 0, w: 0, frozen: false, glow: 0, show: true, keep: rnd()
-  }));
+  let frags = [];
+  const FRAG_N = 132, FRAG_N_SMALL = 66; // more texts than this on screen at once and nobody can read any of them
+  /** Every text keeps its own place in the storm; a change of filter only decides which ones are visible. */
+  function buildFrags() {
+    const old = new Map(frags.map(f => [f.it.id, f]));
+    frags = items.map(it => {
+      const r = E.random(E.hash(it.id));
+      return old.get(it.id) || {
+        it, label: shortText(it.text), r0: 0.16 + Math.pow(r(), 0.75) * 0.86, a: r() * Math.PI * 2,
+        sp: 0.6 + r() * 0.8, ph: r() * 6.28, x: 0, y: 0, w: 0, frozen: false, glow: 0, show: true, keep: it.own ? -1 : r()
+      };
+    });
+  }
+  buildNodes(); buildFrags();
   const streaks = Array.from({ length: 110 }, () => ({
     r: 0.04 + rnd() * 1.1, a: rnd() * Math.PI * 2, sp: 0.7 + rnd() * 1.6, len: 0.05 + rnd() * 0.16, bucket: Math.floor(rnd() * 3)
   }));
@@ -295,6 +414,7 @@
     g.fillText(text, w / 2, h / 2);
     return { c, w, h };
   }
+  const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
   const blit = (sp, x, y) => ctx.drawImage(sp.c, x - sp.w / 2, y - sp.h / 2, sp.w, sp.h);
 
   function resize() {
@@ -312,19 +432,21 @@
     // measure
     const small = W < 720;
     const fsz = Math.round(13 * k + 1);
+    const room = small ? FRAG_N_SMALL : FRAG_N;
+    const visible = new Set(frags.filter(f => E.passes(f.it, state)).sort((a, b) => a.keep - b.keep).slice(0, room));
     frags.forEach(f => {
-      f.show = !small || f.keep < 0.5;
+      f.show = visible.has(f);
       ctx.font = fragFont(f); f.w = ctx.measureText(f.label).width;
       if (!f.show) return;
-      const rgb = f.it.kind === 'riddle' ? '169,196,238' : '240,205,150';
+      const rgb = state.lens === 'origins' ? hexRgb(regionColor(f.it.region)) : f.it.kind === 'riddle' ? '169,196,238' : '240,205,150';
       const txt = f.it.kind === 'saying' ? '\u201c' + f.label + '\u201d' : f.label;
       f.spr = sprite(txt, fragFont(f), `rgb(${rgb})`, { size: fsz });
       f.sprGlow = sprite(txt, fragFont(f), `rgb(${rgb})`, { size: fsz, blur: 12, glow: `rgba(${rgb},.8)` });
     });
     const spanX = W < 720 ? W * 0.4 : W * 0.37, spanY = H * 0.29;
     nodes.forEach(n => {
-      n.show = n.s.rank <= (small ? STORM_N_SMALL : STORM_N);
-      n.fs = Math.round((13 + n.s.score * 0.15) * k);
+      n.show = n.pos < (small ? STORM_N_SMALL : STORM_N);
+      n.fs = Math.round((13 + nodeSize(n) * 0.15) * k);
       ctx.font = nodeFont(n);
       n.w = ctx.measureText(label(n.id)).width;
       n.top = n.fs * 0.75 + n.fs * 1.2;
@@ -334,7 +456,7 @@
       const esz = Math.round(n.fs * 1.05), ef = `${esz}px ${EMOF}`;
       n.emo = sprite(symOf(n.id), ef, '#fff', { size: esz, filter: EMO_TINT, blur: isHigh(n.id) ? 8 : 4, glow: 'rgba(240,201,106,.55)' });
       n.emoLit = sprite(symOf(n.id), ef, '#fff', { size: esz, blur: 22, glow: 'rgba(143,184,255,.9)' });
-      n.lab = sprite(label(n.id), nodeFont(n), 'rgb(230,235,245)', { size: n.fs, blur: 8, glow: 'rgba(7,10,18,.9)' });
+      n.lab = sprite(label(n.id), nodeFont(n), nodeColor(n), { size: n.fs, blur: 8, glow: 'rgba(7,10,18,.9)' });
       n.labLit = sprite(label(n.id), nodeFont(n), '#fff', { size: n.fs, blur: 20, glow: '#8fb8ff' });
     });
 
@@ -366,7 +488,7 @@
   }
 
   /* ---- lightning ---- */
-  let lit = null, nextStrike = 0, lastStrikeId = null, hover = null, pinned = null;
+  let lit = null, nextStrike = 0, lastStrikeId = null, hover = null, pinned = null, hoverNode = null;
 
   function boltPath(x0, y0, x1, y1, rough) {
     let pts = [[x0, y0], [x1, y1]];
@@ -381,29 +503,70 @@
     }
     return pts;
   }
-  function strike(id) {
+  /** What lights up together with a word, depending on the lens: the words, the texts, and the pairs that get a current between them. */
+  let focusMemo = null;
+  function focusFor(id) {
+    const key = state.lens + '|' + id;
+    if (focusMemo && focusMemo.key === key && focusMemo.model === model) return focusMemo;
+    const f = { key, model, main: id, words: new Set([id]), texts: new Set(stats[id].items.map(i => i.id)), pairs: [] };
+    if (state.lens === 'fronts' && model.fronts[stats[id].front]) {
+      const fr = model.fronts[stats[id].front];
+      f.words = new Set(fr.members); f.texts = new Set(fr.texts.map(i => i.id));
+      const shown = fr.members.filter(m => idx[m] !== undefined);
+      shown.slice(1).forEach((m, i) => { // each word to its strongest tie among the ones before it: a tree through the front
+        const to = shown.slice(0, i + 1).sort((a, b) => E.tie(model, m, b) - E.tie(model, m, a))[0];
+        f.pairs.push([to, m]);
+      });
+    } else if (state.lens === 'bridges') {
+      E.closest(model, id, 12).filter(t => idx[t.id] !== undefined).slice(0, 6).forEach(t => { f.words.add(t.id); f.pairs.push([id, t.id]); });
+    } else if (state.lens === 'tensions') {
+      const t = D.tensions.filter(t => t.a === id || t.b === id).sort((x, y) => stormHas(y) - stormHas(x))[0];
+      if (t) { const o = t.a === id ? t.b : t.a; f.words.add(o); f.pairs.push([id, o]); stats[o].items.forEach(i => f.texts.add(i.id)); f.tension = t; }
+    }
+    return (focusMemo = f);
+  }
+  const onScreen = id => idx[id] !== undefined && nodes[idx[id]].show;
+  const stormHas = t => (onScreen(t.a) && onScreen(t.b) ? 1 : 0);
+
+  function caption(f) {
+    const id = f.main, s = stats[id];
+    const head = (sym, title, small) => `<span class="s-sym emo lit" aria-hidden="true">${sym}</span>${title}<small>${small}</small>`;
+    if (f.path) return head(symOf(id), f.path.map(w => `<b>${esc(label(w))}</b>`).join(' → '), 'A thread through the storm, one shared text per step.');
+    if (state.lens === 'fronts') { const fr = model.fronts[s.front]; return head(symOf(fr.name[0]), `<b>${fr.name.map(label).map(esc).join(' · ')}</b>`, `${fr.members.length} words that keep each other’s company in ${plural(fr.texts.length, 'text')}. Open ${esc(label(id))} →`); }
+    if (state.lens === 'bridges') return head(symOf(id), `<b>${esc(label(id))}</b> · bridge ${Math.round(s.bridge * 100)}`, `Connects ${[...f.words].slice(1).map(label).map(esc).join(', ').toLowerCase() || 'no other word on screen'}. Open its mind map →`);
+    if (f.tension) { const o = [...f.words][1], both = E.together(model, [id, o]).length; return head(symOf(id), `<b>${esc(label(id))}</b> against <b>${esc(label(o))}</b>`, `${s.R} texts against ${stats[o].R}; ${both ? both + ' hold both' : 'none holds both'}. Open ${esc(label(id))} →`); }
+    return head(symOf(id), `<b>${esc(label(id))}</b> · weight ${s.score}`, `In ${s.R} riddles and sayings from ${s.C} cultures. Open its mind map →`);
+  }
+  /** Lightning on a word; with a path (from the observatory) it runs from word to word. */
+  function strike(id, path = null) {
+    if (idx[id] === undefined) return;
     const n = nodes[idx[id]];
     const tx = n.x, ty = n.y - n.top + 4;
     const sx = clamp(tx + (Math.random() - 0.5) * W * 0.3, 0, W);
     const main = boltPath(sx, -10, tx, ty, 0.45);
     const fork = main[Math.floor(main.length * (0.35 + Math.random() * 0.25))];
     const branch = boltPath(fork[0], fork[1], fork[0] + (Math.random() - 0.5) * 220, fork[1] + 80 + Math.random() * 120, 0.5);
-    lit = { id, t0: performance.now(), bolts: [main, branch] };
+    let f = focusFor(id);
+    if (path) f = { main: id, path: path.words, words: new Set(path.words), texts: new Set(path.texts), pairs: path.words.slice(1).map((w, i) => [path.words[i], w]) };
+    // the current that jumps on to the other words of this strike
+    const jumps = f.pairs.filter(([a, b]) => onScreen(a) && onScreen(b)).slice(0, 8)
+      .map(([a, b]) => { const p = nodes[idx[a]], q = nodes[idx[b]]; return boltPath(p.x, p.y - p.fs, q.x, q.y - q.fs, 0.3); });
+    lit = { id, f, t0: performance.now(), hold: path ? 6 : 2.4, bolts: [main, branch], jumps };
     // every strike (automatic or not) restarts the clock for the next automatic one
-    nextStrike = lit.t0 + (reduce ? 7000 : 3600 + Math.random() * 1800);
+    nextStrike = lit.t0 + (path ? 8000 : reduce ? 7000 : 3600 + Math.random() * 1800);
     lastStrikeId = id;
-    const s = stats[id];
-    strikeBtn.innerHTML = `<span class="s-sym emo lit" aria-hidden="true">${symOf(id)}</span><b>${esc(label(id))}</b> · weight ${s.score}<small>In ${s.R} riddles and sayings from ${s.C} cultures. Open its mind map →</small>`;
+    strikeBtn.innerHTML = caption(f);
     strikeBtn.dataset.word = id;
     strikeBtn.hidden = false;
   }
   function pickStrike() {
     // Heavier words are struck more often.
-    const pool = nodes.filter(n => n.show).slice(0, 16).map(n => n.id).filter(id => id !== lastStrikeId);
-    const wts = pool.map(id => Math.pow(stats[id].score, 2));
+    let pool = nodes.filter(n => n.show && (state.lens !== 'tensions' || D.tensions.some(t => (t.a === n.id || t.b === n.id) && stormHas(t)))).slice(0, 16).map(n => n.id);
+    if (pool.length > 1) pool = pool.filter(id => id !== lastStrikeId);
+    const wts = pool.map(id => Math.pow(state.lens === 'bridges' ? stats[id].bridge * 100 + 1 : stats[id].score, 2));
     let r = Math.random() * wts.reduce((a, b) => a + b, 0);
     for (let i = 0; i < pool.length; i++) { r -= wts[i]; if (r <= 0) return pool[i]; }
-    return pool[0];
+    return pool[0] || null;
   }
 
   /* ---- tooltip ---- */
@@ -412,9 +575,9 @@
     return `${isPinned ? '<button class="t-close" type="button" aria-label="Close">×</button>' : ''}
       <p class="t-text">${esc(it.text)}</p>
       ${it.orig ? `<p class="t-orig"${langAttr(it.culture)}>${esc(it.orig)}</p>` : ''}
-      <p class="t-src">${it.kind === 'riddle' ? 'Riddle' : 'Saying'} · ${esc(it.culture)}${it.src && it.src !== 'Saying' ? ' · ' + esc(it.src) : ''}</p>
+      <p class="t-src">${it.kind === 'riddle' ? 'Riddle' : 'Saying'} · ${esc(it.culture)}${it.src && it.src !== 'Saying' ? ' · ' + esc(it.src) : ''}<br>${esc(D.devices[it.device].label)} · ${esc(D.eras[it.era].label)}</p>
       ${isPinned
-        ? `<p class="t-answer"><b>${it.kind === 'riddle' ? 'Answer' : 'Meaning'}:</b> ${esc(it.answer)}</p>`
+        ? `<p class="t-answer"><b>${it.kind === 'riddle' ? 'Answer' : 'Meaning'}:</b> ${esc(it.answer)}</p>${kin(it)}`
         : ''}
       <div class="chips">${it.m.map(chip).join('')}</div>
       ${isPinned ? '' : `<p class="t-hint">Click to ${it.kind === 'riddle' ? 'reveal the answer' : 'read its meaning'}</p>`}`;
@@ -487,7 +650,6 @@
     else if (h && h.frag) pin(h.frag, px, py);
     else unpin();
   });
-  let hoverNode = null;
 
   /* ---- render loop ---- */
   let visible = true, last = performance.now(), T = 0, started = false;
@@ -519,12 +681,14 @@
 
     // strikes: automatic while nothing is selected or hovered
     if (started && !sel && !hoverNode && now > nextStrike) {
-      strike(pickStrike());
+      const next = pickStrike();
+      if (next) strike(next); else nextStrike = now + 3000;
     }
     const le = lit ? (now - lit.t0) / 1000 : 99;
-    const litStrength = lit ? (le < 2.4 ? 1 : Math.max(0, 1 - (le - 2.4) / 1.0)) : 0;
+    const litStrength = lit ? (le < lit.hold ? 1 : Math.max(0, 1 - (le - lit.hold) / 1.0)) : 0;
     if (lit && litStrength === 0) lit = null;
-    const focus = sel || hoverNode || (lit && lit.id);
+    const single = sel || hoverNode, foc = single ? focusFor(single) : lit ? lit.f : null;
+    const focus = foc && foc.main;
     const focusStrength = sel || hoverNode ? 1 : litStrength;
 
     ctx.clearRect(0, 0, W, H);
@@ -556,12 +720,24 @@
       const r = f.r0 + 0.03 * Math.sin(T * 0.5 + f.ph);
       f.x = cx + Math.cos(f.a) * r * rx;
       f.y = cy + Math.sin(f.a) * r * ry;
-      const on = focus && f.it.m.includes(focus);
+      const on = foc && foc.texts.has(f.it.id);
       f.glow += ((on ? focusStrength : 0) - f.glow) * Math.min(1, dt * 8);
     }
 
     // threads from the focused word to its riddles
-    const fn = focus !== null && idx[focus] !== undefined ? nodes[idx[focus]] : null;
+    const wire = (a, b, color, width, bend = 0.12) => {
+      const p = nodes[idx[a]], q = nodes[idx[b]];
+      ctx.strokeStyle = color; ctx.lineWidth = width;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y - p.fs * 0.4);
+      ctx.quadraticCurveTo((p.x + q.x) / 2 + (q.y - p.y) * bend, (p.y + q.y) / 2 - (q.x - p.x) * bend, q.x, q.y - q.fs * 0.4);
+      ctx.stroke();
+    };
+    // tensions: opposites stay wired together; the wire hums a little
+    if (state.lens === 'tensions') D.tensions.forEach((t, i) => {
+      if (stormHas(t)) wire(t.a, t.b, `rgba(240,201,106,${(focus ? 0.1 : 0.24) + 0.08 * Math.sin(T * 2 + i)})`, 1.2);
+    });
+    const several = foc && foc.words.size > 1 && (foc.path || state.lens !== 'weight');
+    const fn = focus && !several && idx[focus] !== undefined ? nodes[idx[focus]] : null;
     if (fn && fn.show && focusStrength > 0) {
       const n = fn;
       ctx.lineWidth = 1;
@@ -572,6 +748,10 @@
         ctx.quadraticCurveTo((n.x + f.x) / 2, (n.y + f.y) / 2 - 30, f.x, f.y);
       }
       ctx.stroke();
+    }
+
+    if (several && focusStrength > 0) for (const [a, b] of foc.pairs) if (onScreen(a) && onScreen(b)) {
+      wire(a, b, state.lens === 'fronts' && !foc.path ? `rgba(${hexRgb(PALETTE[stats[a].front % PALETTE.length])},${0.55 * focusStrength})` : `rgba(143,184,255,${0.6 * focusStrength})`, 1.6);
     }
 
     for (const f of frags) {
@@ -587,20 +767,26 @@
       drawBolt(lit.bolts[0], 2, 1 - le);
       drawBolt(lit.bolts[1], 1, 0.7 - le);
     }
+    if (lit && !reduce && lit.jumps.length && le > 0.12 && le < 0.6) {
+      // one jump after the other, so the eye can follow the current
+      const upto = Math.ceil(((le - 0.12) / 0.36) * lit.jumps.length);
+      lit.jumps.slice(0, upto).forEach(j => drawBolt(j, 1.2, 0.9 - le));
+    }
 
     // words
     for (const n of nodes) {
       if (!n.show) continue;
-      const on = n.id === focus;
+      const on = foc && foc.words.has(n.id);
       n.glow += ((on ? focusStrength : 0) - n.glow) * Math.min(1, dt * 7);
       const y = n.y + Math.sin(T * 0.6 + n.ph) * 3;
       const dim = focus && !on ? 0.4 : 1;
       if (n.glow > 0.02) {
-        const g = ctx.createRadialGradient(n.x, y - n.top / 2, 0, n.x, y - n.top / 2, n.w * 0.9 + 40);
+        const gr = n.w * 0.9 + 40, gy = y - n.top / 2;
+        const g = ctx.createRadialGradient(n.x, gy, 0, n.x, gy, gr);
         g.addColorStop(0, `rgba(143,184,255,${0.22 * n.glow})`);
         g.addColorStop(1, 'rgba(143,184,255,0)');
         ctx.fillStyle = g;
-        ctx.fillRect(n.x - n.w - 60, y - n.top - 60, n.w * 2 + 120, n.top + 120);
+        ctx.fillRect(n.x - gr, gy - gr, gr * 2, gr * 2);
       }
       if (!n.emo) continue;
       // symbol: gold-tinted emoji; it crossfades to its true colours while the word is lit
@@ -615,6 +801,11 @@
   }
 
   new ResizeObserver(() => resize()).observe(stormEl);
+  onChange(({ lensOnly }) => {
+    lit = null; hoverNode = null; hover = null; focusMemo = null; strikeBtn.hidden = true;
+    buildNodes(); if (!lensOnly) buildFrags();
+    resize(); nextStrike = performance.now() + 500;
+  });
   resize();
   requestAnimationFrame(frame);
 
@@ -629,6 +820,62 @@
     ]),
     new Promise(r => setTimeout(r, 2500))
   ]).catch(() => {}).then(resize);
+
+  /* ================= lenses + tuning ================= */
+  const tune = $('#tune'), lensBar = $('#lenses');
+  lensBar.innerHTML = Object.entries(LENSES).map(([k, l]) => `<button type="button" data-lens="${k}">${l.label}</button>`).join('') + '<button type="button" id="tuneOpen" aria-expanded="false" aria-controls="tune">Tune…</button>';
+  lensBar.addEventListener('click', e => { const b = e.target.closest('[data-lens]'); if (b) setState({ lens: b.dataset.lens }); });
+  const opts = (o, any) => `<option value="">${any}</option>` + Object.entries(o).map(([k, v]) => `<option value="${k}">${esc(v.label)}${v.note && o === D.eras ? ' (' + esc(v.note) + ')' : ''}</option>`).join('');
+  $('#fRegion').innerHTML = opts(D.regions, 'Everywhere');
+  $('#fEra').innerHTML = opts(D.eras, 'Any time');
+  $('#fDevice').innerHTML = opts(D.devices, 'Any form');
+  const fields = { region: $('#fRegion'), era: $('#fEra'), kind: $('#fKind'), device: $('#fDevice') };
+  Object.entries(fields).forEach(([k, el]) => el.addEventListener('change', () => setState({ [k]: el.value })));
+  let slide = 0;
+  tune.querySelectorAll('[data-weight]').forEach(el => el.addEventListener('input', () => {
+    el.nextElementSibling.textContent = el.value;
+    clearTimeout(slide); // read every slider: a second one may have moved within the delay
+    slide = setTimeout(() => setState({ weights: Object.fromEntries([...tune.querySelectorAll('[data-weight]')].map(x => [x.dataset.weight, Number(x.value)])) }), 120);
+  }));
+  function reset() { clearTimeout(slide); setState({ ...freshState(), lens: state.lens }); }
+  document.addEventListener('click', e => { if (e.target.closest('[data-reset]')) reset(); if (e.target.closest('[data-tune]')) openTune(e.target.closest('[data-tune]')); });
+  $('#tuneShare').addEventListener('click', async () => {
+    const note = $('#tuneNote'), url = location.origin + urlOf(state);
+    try { await navigator.clipboard.writeText(url); note.textContent = 'Link copied. It opens the storm exactly like this.'; }
+    catch { note.textContent = url; }
+  });
+  let tuneFrom = null;
+  function openTune(from) {
+    tuneFrom = from; tune.hidden = false; $('#tuneOpen').setAttribute('aria-expanded', 'true');
+    $('#tuneClose').focus({ preventScroll: true });
+  }
+  function closeTune() {
+    if (tune.hidden) return;
+    tune.hidden = true; $('#tuneOpen').setAttribute('aria-expanded', 'false'); $('#tuneNote').textContent = '';
+    if (tuneFrom) tuneFrom.focus({ preventScroll: true });
+  }
+  $('#tuneOpen').addEventListener('click', e => (tune.hidden ? openTune(e.currentTarget) : closeTune()));
+  $('#tuneClose').addEventListener('click', closeTune);
+  function showState() {
+    lensBar.querySelectorAll('[data-lens]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lens === state.lens)));
+    Object.entries(fields).forEach(([k, el]) => { el.value = state[k]; });
+    tune.querySelectorAll('[data-weight]').forEach(el => { el.value = state.weights[el.dataset.weight]; el.nextElementSibling.textContent = state.weights[el.dataset.weight]; });
+    $('#lensHint').textContent = LENSES[state.lens].hint;
+    const thin = model.N > 0 && model.N < 20 ? ' That is a small sample: read the ranks as a hint.' : '';
+    $('#tuneCount').textContent = model.N ? `${model.N} of ${items.length} texts, ${ranked.length} of ${ids.length} words.${thin}` : 'No text fits this combination. Loosen one of the filters.';
+    const names = filterNames().concat(isTuned() ? ['own formula'] : []);
+    document.querySelectorAll('.state-line').forEach(el => {
+      el.hidden = !names.length;
+      el.innerHTML = `<span>Showing ${esc(names.join(', '))} (${plural(model.N, 'text')})</span> <button type="button" class="btn small" data-reset>Show everything</button>`;
+    });
+    $('#legend').innerHTML = state.lens === 'origins'
+      ? regionIds.filter(r => model.items.some(i => i.region === r)).map(r => `<span><i class="dot" style="background:${regionColor(r)}"></i>${esc(regionName(r))}</span>`).join('')
+      : '<span><i class="dot riddle"></i>Riddle</span><span><i class="dot saying"></i>Saying</span>' + (state.lens === 'fronts' ? '<span>Colour = front</span>' : `<span><i class="emo">⏳</i>Word · bigger = ${state.lens === 'bridges' ? 'busier bridge' : 'heavier'}</span>`);
+    // on a phone the legend can take several lines; the caption sits on top of it
+    stormEl.style.setProperty('--legend', $('#legend').offsetHeight + 'px');
+  }
+  onChange(showState);
+  showState();
 
   /* ================= loader ================= */
   let introMs = null; // how long the intro was up (for the tests)
@@ -747,6 +994,11 @@
   runLoader();
   // Small hook for the banner script (scripts/og.mjs) and the Playwright tests: where things are on the canvas.
   window.RS = {
+    // for the observatory, the trial and the forge
+    D, E, $, esc, chip, label, symOf, langAttr, plural, store, onChange, setState, setOwn, openWord, regionName, regionColor, bars, kin, PALETTE, reduce, closeWord,
+    get model() { return model; }, get state() { return state; }, get items() { return items; }, get own() { return own; },
+    /** Shows a thread in the storm. Words that are not on screen are skipped by the current, the caption names them all. */
+    strikePath(words, texts) { const first = words.find(onScreen); if (first) strike(first, { words, texts }); },
     strike, cultureCount, riddles: D.riddles.length, sayings: D.sayings.length, words: ids.length,
     introMs: () => introMs,
     nodes: () => nodes.filter(n => n.show).map(n => ({ id: n.id, x: n.x, y: n.y + Math.sin(T * 0.6 + n.ph) * 3 })),

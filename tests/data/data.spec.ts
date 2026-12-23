@@ -11,10 +11,10 @@ const ids = Object.keys(D.concepts);
 const items = [...D.riddles.map((r: any) => ({ ...r, kind: 'riddle', text: r.q })), ...D.sayings.map((s: any) => ({ ...s, kind: 'saying', text: s.t }))];
 
 test.describe('Dataset', () => {
-  test('is large enough: 50+ words, 50+ riddles, 60+ sayings', () => {
-    expect(ids.length).toBeGreaterThanOrEqual(50);
-    expect(D.riddles.length).toBeGreaterThanOrEqual(50);
-    expect(D.sayings.length).toBeGreaterThanOrEqual(60);
+  test('is large enough: 80+ words, 120+ riddles, 220+ sayings', () => {
+    expect(ids.length).toBeGreaterThanOrEqual(80);
+    expect(D.riddles.length).toBeGreaterThanOrEqual(120);
+    expect(D.sayings.length).toBeGreaterThanOrEqual(220);
   });
 
   test('every traditional sign is in the symbol font subset of index.html', () => {
@@ -72,7 +72,7 @@ test.describe('Dataset', () => {
       expect(own.length, L.name).toBeGreaterThanOrEqual(5);
     }
     // Arabic, Persian and Hebrew originals must be in a right-to-left script and flagged as such
-    for (const it of items.filter(i => i.o && ['Arabic', 'Persian', 'Hebrew'].includes(i.c))) {
+    for (const it of items.filter(i => i.o && ['Arabic', 'Persian', 'Hebrew', 'Yiddish'].includes(i.c))) {
       expect(it.o, it.text).toMatch(/[֐-ۿ]/);
       expect(D.rtl).toContain(it.c);
     }

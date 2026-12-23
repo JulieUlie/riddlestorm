@@ -4,8 +4,9 @@ import { join } from 'node:path';
 
 // Riddlestorm is a static site (./site). The tests serve it with a tiny Node server.
 // Google Fonts are blocked in the UI tests (see offlineFonts in tests/ui/storm.spec.ts) so they never depend on the network.
-const OUT = join(tmpdir(), 'riddlestorm-playwright');
-const PORT = 8132;
+// PORT lets two parts of the suite run next to each other, each with its own server and output folder.
+const PORT = Number(process.env.PORT || 8132);
+const OUT = join(tmpdir(), 'riddlestorm-playwright' + (PORT === 8132 ? '' : '-' + PORT));
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 export default defineConfig({

@@ -159,6 +159,9 @@ test.describe('Mind map drawer', () => {
     await expect(d.locator('.d-sym')).toHaveText('⏳');
     await expect(d.locator('.d-sign')).toHaveText('♄');
     await expect(d.locator('.mm-hub')).toHaveText(['Evokes', 'Opportunities', 'Linked words', 'Cultures']);
+    // the reading below the map: role, ties, front, origin, age and form
+    await expect(d.locator('.d-read')).toContainText('Hub.');
+    await expect(d.locator('.d-ties li')).toHaveCount(6);
     const uses = Number(await d.locator('.d-stats div').nth(1).locator('b').textContent());
     await expect(d.locator('.d-items li')).toHaveCount(uses);
     await expect(d.locator('.d-stats div').first().locator('b')).toHaveText('100');
@@ -215,15 +218,15 @@ test.describe('Mind map drawer', () => {
 });
 
 test.describe('Word atlas', () => {
-  test('ranks all 50 words by weight, with a symbol each @mobile', async ({ storm }) => {
+  test('ranks all 80 words by weight, with a symbol each @mobile', async ({ storm }) => {
     const rows = storm.locator('#rankList li');
-    await expect(rows).toHaveCount(50);
+    await expect(rows).toHaveCount(80);
     const scores = (await storm.locator('#rankList .r-score').allTextContents()).map(Number);
     expect(scores[0]).toBe(100);
     expect([...scores].sort((a, b) => b - a)).toEqual(scores);
     const syms = await storm.locator('#rankList .r-sym').allTextContents();
     expect(syms.every(s => s.trim().length > 0)).toBe(true);
-    await expect(storm.locator('#atlasCount')).toHaveText('50 words');
+    await expect(storm.locator('#atlasCount')).toHaveText('80 words');
     // the stats line keeps to one line of its own ("39 / links" used to break apart)
     const lh = await storm.locator('#rankList .r-meta').first().evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
     for (const h of await storm.locator('#rankList .r-meta').evaluateAll(els => els.map(e => e.getBoundingClientRect().height))) {
@@ -234,14 +237,14 @@ test.describe('Word atlas', () => {
   test('search filters by word, feeling or market', async ({ storm }) => {
     const search = storm.locator('#atlasSearch');
     await search.fill('trust');
-    await expect(storm.locator('#atlasCount')).toHaveText('4 of 50 words');
+    await expect(storm.locator('#atlasCount')).toHaveText('4 of 80 words');
     await expect(storm.locator('#rankList li:not([hidden]) .r-word')).toHaveText(['Word', 'Secret', 'Friend', 'Mother']);
     await search.fill('solar');
     await expect(storm.locator('#rankList li:not([hidden]) .r-word')).toHaveText(['Sun']);
     await search.fill('zzzz');
-    await expect(storm.locator('#atlasCount')).toHaveText('0 of 50 words');
+    await expect(storm.locator('#atlasCount')).toHaveText('0 of 80 words');
     await search.fill('');
-    await expect(storm.locator('#rankList li:not([hidden])')).toHaveCount(50);
+    await expect(storm.locator('#rankList li:not([hidden])')).toHaveCount(80);
   });
 });
 
