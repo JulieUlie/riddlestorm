@@ -2,7 +2,7 @@
 
 **Live:** https://riddlestorm.julietous.workers.dev/ · part of [my web apps](https://apps.julietous.workers.dev/)
 
-![Riddlestorm banner](site/og-20261223.jpg)
+![Riddlestorm banner](site/og-20261226b.jpg)
 
 A storm of riddles and sayings from many cultures. Lightning lights up the words they keep returning to, so you can see which words carry the most symbolic weight, and what that weight could mean for ideas and business.
 
