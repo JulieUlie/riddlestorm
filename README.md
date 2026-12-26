@@ -53,7 +53,11 @@ Playwright tests in TypeScript: `npm install`, then `npm test` (serves `site/` w
 
 `tests/data/engine.spec.ts` checks the engine, partly against a six-word storm worked out by hand; `tests/ui/depth.spec.ts` plays the trial from start to end and covers the lenses, tuning, observatory and forge.
 
-92 tests. In v3 they found three issues, all fixed: the intro animation could stop on its first frame (the frame time could be slightly before the start time, which gave a negative radius), the mind map was marked as an image although its linked words are buttons (axe `nested-interactive`), and a manual strike did not restart the timer for the next automatic one.
+93 tests. In v3 they found three issues, all fixed: the intro animation could stop on its first frame (the frame time could be slightly before the start time, which gave a negative radius), the mind map was marked as an image although its linked words are buttons (axe `nested-interactive`), and a manual strike did not restart the timer for the next automatic one.
+
+## Depth and turning (v7, 26 Dec 2026)
+
+`site/sky.js` draws the lit clouds, branched lightning with sparks and the rain. Dragging sideways turns the whole storm through 360 degrees, with nearer texts larger; a struck or hovered symbol turns round once as a solid coin.
 
 ## Structure
 
@@ -76,6 +80,7 @@ Riddle and saying texts are short retellings of traditional sources (named per i
 
 ## Versions
 
+- **v7** (26 Dec 2026): the storm turns all the way round when you drag it, with lit clouds, branched lightning and rain; symbols turn as solid coins.
 - **v6** (23 Dec 2026): the storm gets depth. 345 texts from 63 cultures (was 132 from 25), 80 words (was 50), each text tagged with form, age and region; five lenses, filters and an adjustable formula with shareable links; the observatory, the trial and the forge; likely ranks. 92 tests (was 57). Texts checked against sources the same day, with eleven texts corrected.
 - **v5** (30 Nov 2026): mobile polish. `viewport-fit=cover`, no double-tap zoom on buttons and chips, and at 720px and below 16px inputs, 44px nav links, skip button, chips and drawer close button, with safe-area padding on the header.
 - **v4** (23 Nov 2026): a polish release. The intro text sits on a soft shade so drifting riddles no longer run through it; the header gets a solid bar below the storm; the atlas puts each word's stats on one line of their own; language cards show four texts with a "Show more" button (the page on a phone is about 30% shorter); the word drawer is opaque; linked words in the mind map show keyboard focus; a pinned riddle closes when the window is resized instead of floating at a stale spot. 43 Playwright tests (was 35); the tests now wait for DOMContentLoaded and read the intro length from the page, so they hold up on a busy machine.

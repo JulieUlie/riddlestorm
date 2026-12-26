@@ -327,6 +327,9 @@
   const cv = $('#stormCanvas'), ctx = cv.getContext('2d');
   const tip = $('#tip'), strikeBtn = $('#strike');
   let W = 0, H = 0, dpr = 1, cx = 0, cy = 0, rx = 0, ry = 0, k = 1;
+  // the whole storm can be turned around its eye: drag it sideways (a full 360 degrees, with a little swing after letting go)
+  let spin = 0, spinV = 0;
+  const SKY = window.RS_SKY;
 
   // The storm shows the heaviest words; the rest live in the atlas below.
   const STORM_N = 32, STORM_N_SMALL = 20;
@@ -386,7 +389,7 @@
       const r = E.random(E.hash(it.id));
       return old.get(it.id) || {
         it, label: shortText(it.text), r0: 0.16 + Math.pow(r(), 0.75) * 0.86, a: r() * Math.PI * 2,
-        sp: 0.6 + r() * 0.8, ph: r() * 6.28, x: 0, y: 0, w: 0, frozen: false, glow: 0, show: true, keep: it.own ? -1 : r()
+        sp: 0.6 + r() * 0.8, ph: r() * 6.28, x: 0, y: 0, w: 0, d: 0.5, z: 1, frozen: false, glow: 0, show: true, keep: it.own ? -1 : r()
       };
     });
   }
@@ -400,14 +403,14 @@
 
   // Text, emoji and glows are drawn once into small canvases and reused every frame:
   // blur and colour filters are the expensive part of canvas text, so they are baked in here.
-  function sprite(text, font, color, { blur = 0, glow = '', filter = '', size = 14 } = {}) {
+  function sprite(text, font, color, { blur = 0, glow = '', filter = '', size = 14, near = 1 } = {}) {
     ctx.font = font;
-    const pad = Math.ceil(blur * 1.2) + 4;
+    const pad = Math.ceil(blur * 1.2) + 4, res = dpr * (near || 1);
     const w = Math.ceil(ctx.measureText(text).width) + pad * 2, h = Math.ceil(size * 1.5) + pad * 2;
     const c = document.createElement('canvas');
-    c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr);
+    c.width = Math.ceil(w * res); c.height = Math.ceil(h * res);
     const g = c.getContext('2d');
-    g.scale(dpr, dpr);
+    g.scale(res, res);
     g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color;
     if (filter) g.filter = filter;
     if (blur) { g.shadowColor = glow; g.shadowBlur = blur; }
@@ -415,7 +418,19 @@
     return { c, w, h };
   }
   const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
-  const blit = (sp, x, y) => ctx.drawImage(sp.c, x - sp.w / 2, y - sp.h / 2, sp.w, sp.h);
+  const blit = (sp, x, y, z = 1) => ctx.drawImage(sp.c, x - sp.w * z / 2, y - sp.h * z / 2, sp.w * z, sp.h * z);
+  // Texts at the front of the storm (low on the screen) are nearer than those behind the eye.
+  const NEAR = 1.16, FAR = 0.8;
+  const depthOf = a => (Math.sin(a) + 1) / 2;
+  /** A symbol turning around its own axis: thin slices behind each other give it an edge, so it is solid from every side. */
+  function turned(sp, x, y, yaw, edge) {
+    const c = Math.cos(yaw), s = Math.sin(yaw), thick = sp.h * 0.06, n = Math.max(6, Math.ceil(thick * 2 * dpr)), w = Math.max(0.02, Math.abs(c)), front = c < 0 ? -1 : 1;
+    for (let i = 0; i <= n; i++) {
+      const z = (i / n - 0.5) * 2 * thick * front;
+      const face = i === n ? sp : edge;
+      ctx.drawImage(face.c, x + z * s - face.w * w / 2, y - face.h / 2, face.w * w, face.h);
+    }
+  }
 
   function resize() {
     const r = stormEl.getBoundingClientRect();
@@ -440,8 +455,8 @@
       if (!f.show) return;
       const rgb = state.lens === 'origins' ? hexRgb(regionColor(f.it.region)) : f.it.kind === 'riddle' ? '169,196,238' : '240,205,150';
       const txt = f.it.kind === 'saying' ? '\u201c' + f.label + '\u201d' : f.label;
-      f.spr = sprite(txt, fragFont(f), `rgb(${rgb})`, { size: fsz });
-      f.sprGlow = sprite(txt, fragFont(f), `rgb(${rgb})`, { size: fsz, blur: 12, glow: `rgba(${rgb},.8)` });
+      f.spr = sprite(txt, fragFont(f), `rgb(${rgb})`, { size: fsz, near: NEAR });
+      f.sprGlow = sprite(txt, fragFont(f), `rgb(${rgb})`, { size: fsz, near: NEAR, blur: 12, glow: `rgba(${rgb},.8)` });
     });
     const spanX = W < 720 ? W * 0.4 : W * 0.37, spanY = H * 0.29;
     nodes.forEach(n => {
@@ -456,6 +471,7 @@
       const esz = Math.round(n.fs * 1.05), ef = `${esz}px ${EMOF}`;
       n.emo = sprite(symOf(n.id), ef, '#fff', { size: esz, filter: EMO_TINT, blur: isHigh(n.id) ? 8 : 4, glow: 'rgba(240,201,106,.55)' });
       n.emoLit = sprite(symOf(n.id), ef, '#fff', { size: esz, blur: 22, glow: 'rgba(143,184,255,.9)' });
+      n.emoEdge = sprite(symOf(n.id), ef, '#fff', { size: esz, filter: 'sepia(0.6) saturate(1.4) brightness(0.5)' });
       n.lab = sprite(label(n.id), nodeFont(n), nodeColor(n), { size: n.fs, blur: 8, glow: 'rgba(7,10,18,.9)' });
       n.labLit = sprite(label(n.id), nodeFont(n), '#fff', { size: n.fs, blur: 20, glow: '#8fb8ff' });
     });
@@ -544,14 +560,13 @@
     const tx = n.x, ty = n.y - n.top + 4;
     const sx = clamp(tx + (Math.random() - 0.5) * W * 0.3, 0, W);
     const main = boltPath(sx, -10, tx, ty, 0.45);
-    const fork = main[Math.floor(main.length * (0.35 + Math.random() * 0.25))];
-    const branch = boltPath(fork[0], fork[1], fork[0] + (Math.random() - 0.5) * 220, fork[1] + 80 + Math.random() * 120, 0.5);
+    const tree = SKY.branches(main, boltPath);
     let f = focusFor(id);
     if (path) f = { main: id, path: path.words, words: new Set(path.words), texts: new Set(path.texts), pairs: path.words.slice(1).map((w, i) => [path.words[i], w]) };
     // the current that jumps on to the other words of this strike
     const jumps = f.pairs.filter(([a, b]) => onScreen(a) && onScreen(b)).slice(0, 8)
       .map(([a, b]) => { const p = nodes[idx[a]], q = nodes[idx[b]]; return boltPath(p.x, p.y - p.fs, q.x, q.y - q.fs, 0.3); });
-    lit = { id, f, t0: performance.now(), hold: path ? 6 : 2.4, bolts: [main, branch], jumps };
+    lit = { id, f, t0: performance.now(), hold: path ? 6 : 2.4, tree, at: [tx, ty], from: [sx, ty * 0.35], sparks: SKY.sparks(reduce ? 0 : 26), jumps };
     // every strike (automatic or not) restarts the clock for the next automatic one
     nextStrike = lit.t0 + (path ? 8000 : reduce ? 7000 : 3600 + Math.random() * 1800);
     lastStrikeId = id;
@@ -619,14 +634,26 @@
     for (let i = frags.length - 1; i >= 0; i--) {
       const f = frags[i];
       if (!f.show) continue;
-      if (Math.abs(px - f.x) < f.w / 2 + 4 && Math.abs(py - f.y) < 10 * k + 2) return { frag: f };
+      if (Math.abs(px - f.x) < f.w * f.z / 2 + 4 && Math.abs(py - f.y) < (10 * k + 2) * Math.max(1, f.z)) return { frag: f };
     }
     return null;
   }
   const local = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 
+  // turning the storm: sideways only, so a finger can still scroll the page up and down
+  let grab = null, turnedAt = 0;
+  cv.addEventListener('pointerdown', e => { if (e.button === 0) grab = { id: e.pointerId, x: e.clientX, from: e.clientX, on: false }; });
+  addEventListener('pointermove', e => {
+    if (!grab || e.pointerId !== grab.id) return;
+    if (!grab.on && Math.abs(e.clientX - grab.from) > 8) { grab.on = true; unpin(); }
+    if (grab.on) { const d = -(e.clientX - grab.x) / Math.max(320, W) * Math.PI * 2; spin += d; spinV = spinV * 0.6 + d * 24; stormEl.classList.add('turning'); }
+    grab.x = e.clientX;
+  });
+  const letGo = e => { if (!grab || e.pointerId !== grab.id) return; if (grab.on) turnedAt = performance.now(); if (reduce) spinV = 0; grab = null; stormEl.classList.remove('turning'); };
+  addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo);
+
   cv.addEventListener('pointermove', e => {
-    if (e.pointerType === 'touch') return;
+    if (e.pointerType === 'touch' || (grab && grab.on)) return;
     const [px, py] = local(e);
     const h = hitTest(px, py);
     if (hover && hover !== pinned) hover.frozen = false;
@@ -644,6 +671,7 @@
     if (!pinned) tip.hidden = true;
   });
   cv.addEventListener('click', e => {
+    if (performance.now() - turnedAt < 80) return; // the end of a turn is not a click
     const [px, py] = local(e);
     const h = hitTest(px, py);
     if (h && h.node) { unpin(); openWord(h.node.id); }
@@ -663,12 +691,7 @@
   function drawBolt(pts, width, alpha) {
     ctx.beginPath();
     pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-    ctx.strokeStyle = `rgba(143,184,255,${alpha * 0.5})`; ctx.lineWidth = width * 4;
-    ctx.shadowColor = '#8fb8ff'; ctx.shadowBlur = 24;
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(244,247,255,${alpha})`; ctx.lineWidth = width;
-    ctx.stroke();
-    ctx.shadowBlur = 0;
+    SKY.glowStroke(ctx, width, alpha);
   }
 
   function frame(now) {
@@ -692,10 +715,15 @@
     const focusStrength = sel || hoverNode ? 1 : litStrength;
 
     ctx.clearRect(0, 0, W, H);
+    if (!grab || !grab.on) { spin += spinV * dt; spinV *= Math.exp(-2.2 * dt); }
+
+    // the clouds: discs of vapour turning around the eye, each at its own height and speed
+    SKY.clouds(ctx, { W, H, cx, cy, rx, ry, spin, T, dpr });
+    if (lit && !reduce && le < 0.9) SKY.lightUp(ctx, { W, H, cx, cy, rx, ry, spin, T, le, at: lit.at, from: lit.from });
 
     // flash
     if (lit && le < 0.3 && !reduce) {
-      ctx.fillStyle = `rgba(190,210,255,${0.09 * (1 - le / 0.3)})`;
+      ctx.fillStyle = `rgba(190,210,255,${0.05 * (1 - le / 0.3)})`;
       ctx.fillRect(0, 0, W, H);
     }
 
@@ -707,9 +735,9 @@
       for (const s of streaks) {
         if (s.bucket !== b) continue;
         s.a += dt * speed * s.sp * 0.16 / Math.sqrt(s.r);
-        const a0 = s.a - s.len / Math.sqrt(s.r);
+        const a1 = s.a + spin, a0 = a1 - s.len / Math.sqrt(s.r);
         ctx.moveTo(cx + Math.cos(a0) * s.r * rx, cy + Math.sin(a0) * s.r * ry);
-        ctx.ellipse(cx, cy, s.r * rx, s.r * ry, 0, a0, s.a);
+        ctx.ellipse(cx, cy, s.r * rx, s.r * ry, 0, a0, a1);
       }
       ctx.stroke();
     }
@@ -718,8 +746,11 @@
     for (const f of frags) {
       if (!f.frozen) f.a += dt * speed * 0.085 * f.sp / Math.sqrt(f.r0);
       const r = f.r0 + 0.03 * Math.sin(T * 0.5 + f.ph);
-      f.x = cx + Math.cos(f.a) * r * rx;
-      f.y = cy + Math.sin(f.a) * r * ry;
+      const a = f.a + spin;
+      f.x = cx + Math.cos(a) * r * rx;
+      f.y = cy + Math.sin(a) * r * ry;
+      f.d = 0.5 + (depthOf(a) - 0.5) * Math.min(1, r * 1.4); // 0 = behind the eye, 1 = in front; the middle has no sides
+      f.z = FAR + (NEAR - FAR) * f.d;
       const on = foc && foc.texts.has(f.it.id);
       f.glow += ((on ? focusStrength : 0) - f.glow) * Math.min(1, dt * 8);
     }
@@ -754,19 +785,17 @@
       wire(a, b, state.lens === 'fronts' && !foc.path ? `rgba(${hexRgb(PALETTE[stats[a].front % PALETTE.length])},${0.55 * focusStrength})` : `rgba(143,184,255,${0.6 * focusStrength})`, 1.6);
     }
 
-    for (const f of frags) {
+    for (const f of frags.slice().sort((a, b) => a.z - b.z)) {
       if (!f.show || !f.spr) continue;
       const isHover = f === hover || f === pinned;
-      ctx.globalAlpha = isHover ? 1 : focus ? 0.13 + 0.85 * f.glow : 0.27;
-      blit(f.glow > 0.3 || isHover ? f.sprGlow : f.spr, f.x, f.y);
+      ctx.globalAlpha = isHover ? 1 : focus ? 0.07 + 0.1 * f.d + 0.83 * f.glow : 0.14 + 0.3 * f.d;
+      blit(f.glow > 0.3 || isHover ? f.sprGlow : f.spr, f.x, f.y, f.z);
     }
     ctx.globalAlpha = 1;
 
     // bolts
-    if (lit && !reduce && (le < 0.09 || (le > 0.14 && le < 0.34))) {
-      drawBolt(lit.bolts[0], 2, 1 - le);
-      drawBolt(lit.bolts[1], 1, 0.7 - le);
-    }
+    if (!reduce) SKY.rain(ctx, { W, H, dt, T, flash: lit && le < 0.4 ? 1 - le / 0.4 : 0 });
+    if (lit && !reduce) SKY.bolt(ctx, lit, le);
     if (lit && !reduce && lit.jumps.length && le > 0.12 && le < 0.6) {
       // one jump after the other, so the eye can follow the current
       const upto = Math.ceil(((le - 0.12) / 0.36) * lit.jumps.length);
@@ -792,7 +821,14 @@
       // symbol: gold-tinted emoji; it crossfades to its true colours while the word is lit
       const ey = y - n.fs * 1.12, ea = (isHigh(n.id) ? 0.95 : 0.8) * dim;
       if (n.glow < 0.98) { ctx.globalAlpha = ea * (1 - n.glow); blit(n.emo, n.x, ey); }
-      if (n.glow > 0.02) { ctx.globalAlpha = n.glow; blit(n.emoLit, n.x, ey); }
+      // struck or pointed at, the symbol turns once all the way around
+      if (on && !n.wasOn) n.turn = 0;
+      n.wasOn = on;
+      if (n.turn < 1) n.turn = Math.min(1, n.turn + dt / 1.7);
+      if (n.glow > 0.02) {
+        ctx.globalAlpha = n.glow;
+        if (n.turn < 1 && !reduce) turned(n.emoLit, n.x, ey, (1 - Math.pow(1 - n.turn, 3)) * Math.PI * 2, n.emoEdge); else blit(n.emoLit, n.x, ey);
+      }
       const la = Math.min(1, 0.6 + n.s.score * 0.004) * dim;
       if (n.glow < 0.98) { ctx.globalAlpha = la * (1 - n.glow); blit(n.lab, n.x, y); }
       if (n.glow > 0.02) { ctx.globalAlpha = n.glow; blit(n.labLit, n.x, y); }
@@ -917,6 +953,7 @@
       g.clearRect(0, 0, w, h);
       g.textAlign = 'center'; g.textBaseline = 'middle';
       const p = Math.min(1, e / litAt);
+      if (!reduce) SKY.clouds(g, { W: w, H: h, cx: mx, cy: my, rx: R * (1.15 - 0.3 * p), ry: R * 0.62 * (1.15 - 0.3 * p), spin: p * p * 2.6 + Math.max(0, e - litAt) * 0.0004, T: 0, gain: 1.35 });
       if (!reduce && p < 1) {
         for (const q of ps) {
           const pp = clamp((p - q.d * 0.4) / (1 - q.d * 0.4), 0, 1);
@@ -942,17 +979,12 @@
         el.classList.add('lit');
         const le = (e - litAt) / 1000;
         if (!reduce) {
-          if (!bolt) bolt = boltPathLoader(mx + (Math.random() - 0.5) * w * 0.2, -10, mx, my - 50);
+          if (!bolt) { const main = boltPathLoader(mx + (Math.random() - 0.5) * w * 0.2, -10, mx, my - 50); bolt = { tree: SKY.branches(main, boltPathLoader), at: [mx, my - 50], sparks: SKY.sparks(40) }; }
           if (le < 0.35) {
             g.fillStyle = `rgba(220,232,255,${0.5 * (1 - le / 0.35)})`;
             g.fillRect(0, 0, w, h);
           }
-          if (le < 0.1 || (le > 0.16 && le < 0.4)) {
-            g.beginPath(); bolt.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-            g.shadowColor = '#8fb8ff'; g.shadowBlur = 30;
-            g.strokeStyle = 'rgba(244,247,255,.95)'; g.lineWidth = 3; g.stroke();
-            g.shadowBlur = 0;
-          }
+          SKY.bolt(g, bolt, le, 1.5);
           // ring of light spreading out
           const rr = le * Math.max(w, h) * 0.9;
           g.strokeStyle = `rgba(143,184,255,${Math.max(0, 0.35 - le * 0.3)})`; g.lineWidth = 2;
@@ -1002,6 +1034,7 @@
     strike, cultureCount, riddles: D.riddles.length, sayings: D.sayings.length, words: ids.length,
     introMs: () => introMs,
     nodes: () => nodes.filter(n => n.show).map(n => ({ id: n.id, x: n.x, y: n.y + Math.sin(T * 0.6 + n.ph) * 3 })),
-    frags: () => frags.filter(f => f.show).map(f => ({ id: f.it.id, kind: f.it.kind, text: f.it.text, x: f.x, y: f.y, w: f.w }))
+    frags: () => frags.filter(f => f.show).map(f => ({ id: f.it.id, kind: f.it.kind, text: f.it.text, x: f.x, y: f.y, w: f.w * f.z })),
+    turn: rad => { spin += rad; }, spin: () => spin
   };
 })();

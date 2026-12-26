@@ -308,3 +308,16 @@ test.describe('Quality', () => {
     expect(r.violations.map(v => `${v.id}: ${v.nodes.length}× ${v.nodes[0]?.target}`)).toEqual([]);
   });
 });
+
+test('dragging sideways turns the storm all the way round', async ({ storm: page }) => {
+  const before = await page.evaluate(() => (window as any).RS.spin());
+  const a = await at(page, 200, 120);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(a.x + 260, a.y, { steps: 8 });
+  const turned = await page.evaluate(() => (window as any).RS.spin());
+  await page.mouse.up();
+  expect(Math.abs(turned - before)).toBeGreaterThan(0.4);
+  await page.evaluate(() => (window as any).RS.turn(Math.PI * 2)); // a full turn: nothing breaks, the texts are all still there
+  expect(await page.evaluate(() => (window as any).RS.nodes().length)).toBeGreaterThan(0);
+});
