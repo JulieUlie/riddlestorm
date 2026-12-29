@@ -5,6 +5,7 @@
   --line: #222d47;
   --text: #e6ebf5;
   --muted: #95a1b8;
+  --soft: #c0cadd; /* small text over the moving storm */
   --riddle: #a9c4ee;
   --saying: #f0cd96;
   --bolt: #f4f7ff;
@@ -62,6 +63,14 @@ button { font: inherit; color: inherit; }
 }
 .skip:hover { color: var(--text); border-color: var(--glow); }
 
+/* ---------- skip link ---------- */
+.to-main {
+  position: fixed; left: 16px; top: -80px; z-index: 40; padding: 9px 16px; border-radius: 10px;
+  background: var(--glow); color: #0a0e1a; font-weight: 600; text-decoration: none;
+}
+.to-main:focus { top: 10px; }
+main:focus { outline: none; }
+
 /* ---------- header ---------- */
 .top {
   position: fixed; top: 0; left: 0; right: 0; z-index: 20;
@@ -70,12 +79,12 @@ button { font: inherit; color: inherit; }
   background: linear-gradient(to bottom, rgba(7,10,18,.9), rgba(7,10,18,0));
 }
 /* below the storm the header gets a solid bar, so section text never runs under the links */
-.top.solid { background: rgba(7,10,18,.96); border-bottom: 1px solid var(--line); }
+.top.solid { background: var(--bg); border-bottom: 1px solid var(--line); }
 .brand { text-decoration: none; font-weight: 600; font-size: 17px; display: flex; align-items: center; gap: 8px; }
 .brand-mark { font-family: var(--sym); color: var(--gold); font-size: 20px; }
 .top nav { display: flex; gap: 4px; }
 .top nav a {
-  text-decoration: none; color: var(--muted); font-size: 15px;
+  text-decoration: none; color: var(--soft); font-size: 15px;
   padding: 4px 10px; border-radius: 8px;
 }
 .top nav a:hover { color: var(--text); background: rgba(255,255,255,.05); }
@@ -97,28 +106,29 @@ button { font: inherit; color: inherit; }
 /* a soft shade behind the intro so the drifting riddles never cross its text */
 .storm-intro::before {
   content: ""; position: absolute; inset: -6px -10px -8px -8px; z-index: -1;
-  border-radius: 28px; background: rgba(7,10,18,.86); box-shadow: 0 0 36px 28px rgba(7,10,18,.86);
+  border-radius: 28px; background: rgba(7,10,18,.94); box-shadow: 0 0 36px 28px rgba(7,10,18,.9);
 }
 .storm-intro h1 {
   margin: 0 0 6px; font: 600 clamp(26px, 3.2vw, 36px)/1.15 var(--serif);
 }
-.storm-intro p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.storm-intro p { margin: 0; color: var(--soft); font-size: 16px; line-height: 1.5; }
+.storm-intro .nojs { color: var(--gold); display: block; margin-bottom: 8px; }
 
 .strike {
   position: absolute; left: 24px; bottom: 56px;
   background: rgba(13,19,34,.82); border: 1px solid var(--line); border-radius: 12px;
-  padding: 10px 14px; text-align: left; cursor: pointer; max-width: min(28rem, calc(100% - 48px));
+  padding: 10px 14px; text-align: left; cursor: pointer; max-width: min(32rem, calc(100% - 48px));
   backdrop-filter: blur(6px);
   font-size: 15px; line-height: 1.4;
 }
 .strike:hover { border-color: var(--glow); }
 .strike .s-sym { font-family: var(--sym); color: var(--gold); font-size: 20px; margin-right: 6px; vertical-align: -2px; }
 .strike b { font-weight: 600; }
-.strike small { display: block; color: var(--muted); font-size: 14px; }
+.strike small { display: block; color: var(--soft); font-size: 15px; }
 
 .legend {
   position: absolute; right: 24px; bottom: 20px;
-  display: flex; gap: 16px; font-size: 14px; color: var(--muted);
+  display: flex; gap: 16px; font-size: 14px; color: var(--soft);
 }
 .legend span { display: flex; align-items: center; gap: 6px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
@@ -208,6 +218,10 @@ main { position: relative; }
 .method p { margin: 0; color: var(--muted); font-size: 16px; }
 code { font-size: 15px; background: var(--bg-3); padding: 1px 6px; border-radius: 6px; color: var(--text); }
 
+.foot { max-width: 72rem; margin: 0 auto; padding: 14px 24px max(28px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.foot a { display: inline-block; padding: 8px 0; color: var(--soft); font-size: 16px; text-underline-offset: 3px; }
+.foot a:hover { color: var(--text); }
+
 /* ---------- drawer ---------- */
 .drawer {
   position: fixed; top: 0; right: 0; bottom: 0; z-index: 30;
@@ -261,6 +275,7 @@ code { font-size: 15px; background: var(--bg-3); padding: 1px 6px; border-radius
   .strike { left: 16px; bottom: 52px; }
   .legend { left: 16px; right: auto; }
   .section { padding: 72px 16px 16px; }
+  .foot { padding-left: 16px; padding-right: 16px; }
   .rank, .lang-grid { grid-template-columns: 1fr; }
   .d-stats { grid-template-columns: repeat(2, 1fr); }
 }
@@ -340,10 +355,10 @@ ul.plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 }
 .lenses button:hover { border-color: var(--glow); }
 .lenses button[aria-pressed=true] { background: var(--glow); border-color: var(--glow); color: #0a0e1a; font-weight: 600; }
-.storm-intro .lens-hint { margin-top: 8px; font-size: 14px; }
+.storm-intro .lens-hint { margin-top: 8px; font-size: 15px; }
 .storm-intro .state-line { margin: 6px 0 0; font-size: 14px; color: var(--gold); pointer-events: auto; }
 .legend { flex-wrap: wrap; justify-content: flex-end; max-width: min(46rem, 55%); gap: 4px 16px;
-  background: rgba(7,10,18,.8); box-shadow: 0 0 14px 10px rgba(7,10,18,.8); /* drifting texts stay readable next to it */ }
+  background: rgba(7,10,18,.9); box-shadow: 0 0 14px 10px rgba(7,10,18,.9); /* drifting texts stay readable next to it */ }
 
 /* tune panel */
 .tune {

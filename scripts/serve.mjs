@@ -17,5 +17,5 @@ createServer(async (req, res) => {
   try {
     const body = await readFile(file);
     res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' }).end(body);
-  } catch { res.writeHead(404).end('Not found'); }
+  } catch { res.writeHead(404, { 'Content-Type': types['.html'] }).end(await readFile(join(root, '404.html'))); } // as Cloudflare does
 }).listen(port, '127.0.0.1', () => console.log(`Riddlestorm on http://127.0.0.1:${port}`));

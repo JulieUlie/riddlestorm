@@ -53,15 +53,20 @@ Playwright tests in TypeScript: `npm install`, then `npm test` (serves `site/` w
 
 `tests/data/engine.spec.ts` checks the engine, partly against a six-word storm worked out by hand; `tests/ui/depth.spec.ts` plays the trial from start to end and covers the lenses, tuning, observatory and forge.
 
-93 tests. In v3 they found three issues, all fixed: the intro animation could stop on its first frame (the frame time could be slightly before the start time, which gave a negative radius), the mind map was marked as an image although its linked words are buttons (axe `nested-interactive`), and a manual strike did not restart the timer for the next automatic one.
+100 tests; `tests/ui/page.spec.ts` checks the head tags, the skip link, the 404 page and the link to the other apps. In v3 they found three issues, all fixed: the intro animation could stop on its first frame (the frame time could be slightly before the start time, which gave a negative radius), the mind map was marked as an image although its linked words are buttons (axe `nested-interactive`), and a manual strike did not restart the timer for the next automatic one.
 
 ## Depth and turning (v7, 26 Dec 2026)
 
 `site/sky.js` draws the lit clouds, branched lightning with sparks and the rain. Dragging sideways turns the whole storm through 360 degrees, with nearer texts larger; a struck or hovered symbol turns round once as a solid coin.
 
+## What changed (29 Dec 2026)
+
+The text on the first screen is larger and lighter, on a darker shade, so the drifting riddles no longer show through it. A skip link, a page of its own for unknown addresses, a home-screen icon and a link to the other apps at the end of the page.
+
 ## Structure
 
 - `site/index.html`, `style.css`, `app.js`: the page, storm canvas, drawer and sections
+- `site/404.html`, `_headers`: page for unknown addresses, response headers
 - `site/engine.js`: the analysis, without any drawing
 - `site/observatory.js`, `trial.js`, `forge.js`: the sections with those names
 - `site/data.js`: riddles, sayings, meanings, symbols, languages, forms, ages, regions, opposites and echoes

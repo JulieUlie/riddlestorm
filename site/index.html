@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Riddlestorm</title>
-  <meta name="description" content="A storm of riddles and sayings from many cultures. Follow threads between words, find the same thought in different cultures, solve your way to the eye of the storm and write the riddles nobody has written yet.">
+  <link rel="canonical" href="https://riddlestorm.julietous.workers.dev/">
+  <meta name="description" content="A storm of riddles and sayings from many cultures. Follow threads between words, find the same thought in different cultures, solve your way to the eye of the storm and write your own.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Riddlestorm">
   <meta property="og:description" content="A storm of riddles and sayings from 63 cultures. Lightning shows which words matter most to people.">
@@ -12,10 +13,12 @@
   <meta property="og:image" content="https://riddlestorm.julietous.workers.dev/og-20261226b.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Riddlestorm: lightning strikes the word Time in a dark storm of riddles and sayings">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://riddlestorm.julietous.workers.dev/og-20261226b.jpg">
   <meta name="theme-color" content="#070a12">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Spectral:ital,wght@0,400;0,600;1,400&display=swap" onload="this.onload=null;this.rel='stylesheet'">
@@ -23,9 +26,11 @@
   <!-- only the traditional signs used in data.js (text=); a new sign there must be added here too, tests/data checks it -->
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Symbols&family=Noto+Sans+Symbols+2&display=swap&text=%E2%99%84%E2%98%A5%E2%98%A0%E2%98%BC%E2%97%90%F0%9F%9C%84%F0%9F%9C%82%F0%9F%9C%81%F0%9F%9C%83%E2%99%85%E2%98%BD%E2%98%89%E2%9A%98%E2%98%B8%E2%98%BF%E2%97%AF%E2%9A%BF%E2%98%AF%E2%9A%9A%E2%8C%82%E2%97%92%E2%99%80%E2%9A%93%E2%98%BE%E2%97%8E%E2%98%85%E2%99%A1" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Symbols&family=Noto+Sans+Symbols+2&display=swap&text=%E2%99%84%E2%98%A5%E2%98%A0%E2%98%BC%E2%97%90%F0%9F%9C%84%F0%9F%9C%82%F0%9F%9C%81%F0%9F%9C%83%E2%99%85%E2%98%BD%E2%98%89%E2%9A%98%E2%98%B8%E2%98%BF%E2%97%AF%E2%9A%BF%E2%98%AF%E2%9A%9A%E2%8C%82%E2%97%92%E2%99%80%E2%9A%93%E2%98%BE%E2%97%8E%E2%98%85%E2%99%A1"></noscript>
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
+  <noscript><style>.loader, .strike { display: none; }</style></noscript>
 </head>
 <body>
+  <a class="to-main" href="#main">Skip to the storm</a>
   <div id="loader" class="loader" aria-hidden="true">
     <canvas id="loaderCanvas"></canvas>
     <div class="loader-title">
@@ -48,10 +53,12 @@
     </nav>
   </header>
 
+  <main id="main" tabindex="-1">
   <section id="storm" class="storm" aria-label="Storm of riddles and sayings">
     <canvas id="stormCanvas"></canvas>
     <div class="storm-intro">
       <h1>Which words hold the most meaning?</h1>
+      <noscript><p class="nojs">The storm, the atlas and the trial need JavaScript. Please switch it on to see them.</p></noscript>
       <p>Riddles and sayings from many cultures swirl past. Lightning picks out the words they keep returning to. Hover a riddle to read it, click a word to open its mind map.</p>
       <div id="lenses" class="lenses" role="group" aria-label="Lens on the storm"></div>
       <p id="lensHint" class="lens-hint" aria-live="polite"></p>
@@ -62,7 +69,6 @@
     <div id="legend" class="legend" aria-hidden="true"></div>
   </section>
 
-  <main>
     <section id="ranking" class="section">
       <h2>Word atlas</h2>
       <p class="lede">Every word in the storm and beyond, ranked by symbolic weight: how many riddles and sayings use it, how many cultures share it, and how many other meanings it connects to. The words at the top are the ones people across the world keep coming back to, and the ones that carry the most weight when you say them to someone. The “likely rank” shows how far a word would move if we had collected slightly different texts.</p>
@@ -176,6 +182,8 @@
       </div>
     </section>
   </main>
+
+  <footer class="foot"><a href="https://apps.julietous.workers.dev/">More apps</a></footer>
 
   <aside id="drawer" class="drawer" aria-label="Word details" hidden>
     <button id="drawerClose" class="drawer-close" type="button" aria-label="Close">×</button>
