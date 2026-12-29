@@ -20,7 +20,8 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 10_000 },
   outputDir: join(OUT, 'test-results'),
-  reporter: [['list'], ['html', { open: 'never', outputFolder: join(OUT, 'report') }]],
+  // on GitHub a failed test is also shown on the run's own page
+  reporter: [...(process.env.CI ? [['github'] as ['github']] : []), ['list'], ['html', { open: 'never', outputFolder: join(OUT, 'report') }]],
   use: { baseURL: BASE_URL, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: [
     { name: 'data', testDir: './tests/data' },

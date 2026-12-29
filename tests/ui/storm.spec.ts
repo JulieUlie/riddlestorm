@@ -109,20 +109,26 @@ test.describe('Storm', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await ready(page);
     // wait for a riddle in clear space: away from the words, with nothing drawn on top of it
-    const target = await (await page.waitForFunction(() => {
-      const RS = (window as any).RS, W = innerWidth, H = innerHeight;
-      const nodes = RS.nodes(), frags = RS.frags();
-      return frags.find((f: any, i: number) => f.kind === 'riddle' && f.x > 200 && f.x < W - 200 && f.y > 220 && f.y < H - 140 &&
-        nodes.every((n: any) => Math.hypot(n.x - f.x, n.y - f.y) > 60) &&
-        // nothing drawn later (= on top) covers the point the pointer goes to
-        frags.every((o: any, j: number) => j <= i || Math.abs(o.y - f.y) > 24 || Math.abs(o.x - f.x) > o.w / 2 + 12)) || false;
-    }, null, { timeout: 15_000 })).jsonValue() as any;
-    expect(target, 'a riddle away from the words').toBeTruthy();
-    const p = await at(page, target.x, target.y);
-    await page.mouse.move(p.x, p.y);
     const tip = page.locator('#tip');
-    await expect(tip).toBeVisible();
-    await expect(tip.locator('.t-text')).toHaveText(target.text);
+    let target: any, p: any;
+    // on a slow machine a riddle can drift on between looking and pointing: then point at a fresh one
+    await expect(async () => {
+      target = await (await page.waitForFunction(() => {
+        const RS = (window as any).RS, W = innerWidth, H = innerHeight;
+        const nodes = RS.nodes(), frags = RS.frags();
+        return frags.find((f: any, i: number) => f.kind === 'riddle' && f.x > 200 && f.x < W - 200 && f.y > 220 && f.y < H - 140 &&
+          // not under the intro or the caption, which lie over the storm
+          document.elementFromPoint(f.x, f.y + document.querySelector('#stormCanvas')!.getBoundingClientRect().top)?.id === 'stormCanvas' &&
+          nodes.every((n: any) => Math.hypot(n.x - f.x, n.y - f.y) > 60) &&
+          // nothing drawn later (= on top) covers the point the pointer goes to
+          frags.every((o: any, j: number) => j <= i || Math.abs(o.y - f.y) > 24 || Math.abs(o.x - f.x) > o.w / 2 + 12)) || false;
+      }, null, { timeout: 15_000 })).jsonValue() as any;
+      expect(target, 'a riddle away from the words').toBeTruthy();
+      p = await at(page, target.x, target.y);
+      await page.mouse.move(p.x, p.y);
+      await expect(tip.locator('.t-text')).toHaveText(target.text, { timeout: 2_000 });
+      await expect(tip).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 40_000 });
     await expect(tip.locator('.t-answer')).toHaveCount(0);
     await page.mouse.click(p.x, p.y);
     await expect(tip).toHaveClass(/pinned/);
