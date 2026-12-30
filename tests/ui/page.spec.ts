@@ -27,7 +27,7 @@ test('an unknown address answers 404 with a page of its own that leads back @mob
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex');
   expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
   await page.getByRole('link', { name: 'Back to the storm' }).click();
-  await expect(page).toHaveTitle('Riddlestorm');
+  await expect(page).toHaveTitle(/^Riddlestorm: /);
 });
 
 test('Cloudflare is told to send the 404 page and the safety headers', () => {

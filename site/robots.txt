@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://riddlestorm.julietous.workers.dev/sitemap.xml
