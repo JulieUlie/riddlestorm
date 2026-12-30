@@ -2,6 +2,15 @@
 
 Static site (no build step, no framework, no server logic): a canvas "storm" of riddles and sayings from many cultures; lightning highlights the heaviest words. Live at https://riddlestorm.julietous.workers.dev/, listed on the portal (`../portal/site/apps.json`). README.md is the public, user-facing doc (also pushed to GitHub) and holds the version history.
 
+## Purpose and customer needs
+
+Draft of 30 Dec 2026, inferred from the docs; not yet confirmed by the owner or tested with users. A change should serve the goal or a need below. If it does not, say so before building it. If it touches "Not for", ask first.
+
+- **Goal:** show which images and words cultures share, through riddles and sayings you can explore.
+- **Customer:** people who love language, folklore and puzzles; second, writers and makers looking for ideas.
+- **Needs:** wonder at first sight; an easy way in; sources; a reason to return.
+- **Not for:** copying protected texts, or items without a source.
+
 ## Commands (run from `apps/riddlestorm`)
 
 - `npm install` once (only Playwright + axe; the site itself has no dependencies)
